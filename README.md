@@ -32,6 +32,8 @@ npm run e2e                                     # build, then the extension in C
 npm run build                                   # dist/, to load unpacked at chrome://extensions
 npm run package                                 # stand-in-<version>.zip for the Web Store
 node tools/make-icons.ts                        # redraw the PNG icons from src/icons/*.svg
+node tools/make-store-images.ts                 # after a build: the store screenshots and tiles
+node tools/make-promo-videos.ts                 # after a build: the trailer and the short video
 ```
 
 ## Layout
@@ -43,6 +45,7 @@ node tools/make-icons.ts                        # redraw the PNG icons from src/
 | `src/page/` | What runs in the chat page: the composer adapter (insert through `execCommand("insertText")` or a synthetic paste), the preview panel in a closed shadow root, the reply restorer. |
 | `src/content-script.ts` | Holds the paste, picks the mode, opens the panel or inserts. |
 | `src/popup.*`, `src/options.*`, `src/welcome.*`, `src/privacy.html` | The family's popup, settings page, welcome page (with a try-it box) and privacy page. |
+| `store/`, `tools/make-store-images.ts`, `tools/make-promo-videos.ts` | The store images and videos, the made-up chat page they are taken on, the pinned Inter (OFL) and the family's shared frames (`tools/store-frames.ts`). |
 | `docs/store/listing.md` | The store listing text, permission justifications and privacy-practices answers. |
 
 ## Look
