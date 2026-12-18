@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Stand-In</title>
+  <!-- The family's template: a 96 px tile in the deep accent with 16 px clear on every side, a white
+       glyph and one bright mark. Here a speech bubble with two lines of text, the first covered by
+       a lilac mask: the detail Stand-In swaps out before the chat sees it. -->
+  <rect x="16" y="16" width="96" height="96" rx="22" fill="#5b2a6e"/>
+  <path d="M36 38h56a8 8 0 0 1 8 8v28a8 8 0 0 1-8 8H58l-14 12v-12h-8a8 8 0 0 1-8-8V46a8 8 0 0 1 8-8z" fill="#ffffff"/>
+  <rect x="40" y="49" width="34" height="12" rx="6" fill="#c9a3e6"/>
+  <rect x="40" y="66" width="46" height="7" rx="3.5" fill="#5b2a6e"/>
+</svg>
