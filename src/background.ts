@@ -1,10 +1,13 @@
 /**
- * The service worker: it opens the welcome page on a first install, and keeps the toolbar icon
- * honest about the tab it is on: an "off" badge on a chat site where pastes go through untouched.
+ * The service worker: it opens the welcome page on a first install, keeps the toolbar icon
+ * honest about the tab it is on (an "off" badge on a chat site where pastes go through untouched),
+ * and runs the right-click menu that puts a selected word on the private list.
  *
- * It reads the settings and the active tab's address, and sends nothing anywhere.
+ * It reads the settings and the active tab's address, writes the private list on this device,
+ * and sends nothing anywhere.
  */
-import { loadSettings, modeForSite, SETTINGS_KEY } from "./settings.ts";
+import { ALWAYS_HIDE_MENU_ITEMS, listWithSelection } from "./core/always-hide-menu.ts";
+import { loadSettings, modeForSite, SETTINGS_KEY, saveSettings } from "./settings.ts";
 import { chatSiteOf } from "./sites.ts";
 
 /** The badge on a chat site where Stand-In is off. */
@@ -12,6 +15,12 @@ const OFF_BADGE_TEXT = "off";
 
 /** The badge's colour, the family's muted grey. */
 const OFF_BADGE_COLOUR = "#6b6f7b";
+
+/** The badge that says a word went on the list. */
+const ADDED_BADGE_TEXT = "✓";
+
+/** How long that badge stays, in milliseconds, before the tab's own badge is drawn again. */
+const ADDED_BADGE_MILLISECONDS = 2000;
 
 /** Draw the badge for one tab. */
 async function drawBadgeForTab(tabId: number, url: string | undefined): Promise<void> {
@@ -39,8 +48,44 @@ function noteFailure(error: unknown): void {
   console.error("Stand-In could not draw its toolbar badge:", error);
 }
 
+/** Make the right-click menu afresh. */
+async function makeMenu(): Promise<void> {
+  await chrome.contextMenus.removeAll();
+  for (const item of ALWAYS_HIDE_MENU_ITEMS) {
+    chrome.contextMenus.create({ ...item, contexts: ["selection"] });
+  }
+}
+
+/** Put a selection on the private list, and say so on the tab's badge for a moment. */
+async function addSelection(
+  selection: string,
+  itemId: string,
+  tab?: chrome.tabs.Tab,
+): Promise<void> {
+  const settings = await loadSettings();
+  const customTerms = listWithSelection(settings.customTerms, selection, itemId);
+  if (customTerms === undefined) return;
+  await saveSettings({ ...settings, customTerms });
+  const tabId = tab?.id;
+  if (tabId === undefined) return;
+  await chrome.action.setBadgeText({ tabId, text: ADDED_BADGE_TEXT });
+  await chrome.action.setTitle({ tabId, title: "Added to your private list" });
+  setTimeout(() => {
+    drawBadgeForTab(tabId, tab?.url).catch(noteFailure);
+  }, ADDED_BADGE_MILLISECONDS);
+}
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  addSelection(info.selectionText ?? "", String(info.menuItemId), tab).catch((error: unknown) =>
+    console.error("Stand-In could not add the word to the private list:", error),
+  );
+});
+
 chrome.runtime.onInstalled.addListener((details) => {
   drawEveryBadge().catch(noteFailure);
+  makeMenu().catch((error: unknown) =>
+    console.error("Stand-In could not make its right-click menu:", error),
+  );
   if (details.reason === "install") {
     chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") }).catch(noteFailure);
   }

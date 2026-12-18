@@ -28,8 +28,8 @@ describe("the manifest", () => {
     expect(matches).toEqual(CHAT_SITES.map((site) => `https://${site.host}/*`));
   });
 
-  it("asks for storage alone, and no host beyond the chat sites", () => {
-    expect(manifest.permissions).toEqual(["storage"]);
+  it("asks for storage and the right-click menu alone, and no host beyond the chat sites", () => {
+    expect(manifest.permissions).toEqual(["storage", "contextMenus"]);
     expect(manifest.host_permissions).toBeUndefined();
   });
 

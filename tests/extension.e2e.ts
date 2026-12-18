@@ -341,3 +341,32 @@ describe("the private list", () => {
     await page.close();
   });
 });
+
+describe("the right-click menu", () => {
+  it("is made on install, with an item for every kind", async () => {
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+    const ids = [
+      "always-hide",
+      "always-hide-name",
+      "always-hide-health",
+      "always-hide-workplace",
+      "always-hide-place",
+      "always-hide-other",
+    ];
+    await expect
+      .poll(() =>
+        worker.evaluate(async (itemIds) => {
+          const found = await Promise.all(
+            itemIds.map((id) =>
+              chrome.contextMenus.update(id, {}).then(
+                () => true,
+                () => false,
+              ),
+            ),
+          );
+          return found.every(Boolean);
+        }, ids),
+      )
+      .toBe(true);
+  });
+});
