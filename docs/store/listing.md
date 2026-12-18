@@ -19,6 +19,7 @@ Swaps your name, age and contact details for stand-ins before a chatbot sees the
 - Keeps what your question is about, and leaves code alone apart from keys and contact details.
 - Lets you keep any change as written, say more or less, or paste the original, in one click.
 - Hides the words on your own private list every time: an unusual name, a condition, a workplace.
+  Select one on any page and right-click to add it.
 - Switches to Auto or Off for any chat from the toolbar.
 
 Stand-In reads only what you paste or type into those chats' message boxes, and rewrites it in your browser. It has no
@@ -39,6 +40,9 @@ identifying details are replaced or generalised before the site receives them.
 - **storage**: keeps the person's settings (paste mode per chat site, which kinds of detail to
   change, whether typing is checked, whether replies show the real details) and their private
   list of words to always hide, in local storage on the device.
+- **contextMenus**: adds "Always hide" to the right-click menu when text is selected, so the
+  person can put a selected word on their private list. Chrome hands over the selected text only
+  when the person picks the item; nothing is read from the page otherwise.
 - **Host access to chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com and
   www.perplexity.ai** (through the content script's matches): to hold a paste into the chat's
   message box, mark details as the person types and hold a message that still has them when it
