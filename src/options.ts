@@ -8,8 +8,8 @@ import { loadSettings, type PasteMode, type Settings, saveSettings } from "./set
 /** What each group is called on the page, and what it becomes. */
 const GROUP_LABELS: Readonly<Record<DetailGroup, string>> = {
   names: "Names of people, swapped for Jane Doe and others",
-  contacts: "Email addresses and phone numbers, swapped for example ones",
-  identifiers: "Card, ID and bank numbers, IP addresses and API keys",
+  contacts: "Email addresses, phone numbers and profile links, swapped for example ones",
+  identifiers: "Card, ID, tax, health and bank numbers, wallets, IP addresses and API keys",
   addresses: "Street addresses and postcodes, left out",
   places: "Towns and cities, widened to their region",
   schools: "Schools, widened to their kind",
@@ -55,6 +55,14 @@ async function main(): Promise<void> {
     const label = document.createElement("label");
     label.append(checkbox, text);
     groupsFieldset?.append(label);
+  }
+  const typing = document.getElementById("check-while-typing") as HTMLInputElement | null;
+  if (typing) {
+    typing.checked = settings.checkWhileTyping;
+    typing.addEventListener("change", async () => {
+      const latest = await loadSettings();
+      await save({ ...latest, checkWhileTyping: typing.checked });
+    });
   }
   const replies = document.getElementById("show-real-details") as HTMLInputElement | null;
   if (replies) {

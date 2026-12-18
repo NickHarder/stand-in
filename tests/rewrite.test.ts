@@ -207,3 +207,14 @@ describe("code and requests", () => {
     expect(rewritten(text)).toBe(text);
   });
 });
+
+describe("a text checked again", () => {
+  it("keeps the stand-ins it already holds", () => {
+    const vault = new StandInVault();
+    const once = rewritten(
+      "Hi, I'm Maria Gonzalez, 34. Email maria.gonzalez@gmail.com or call (208) 555-0143.",
+      vault,
+    );
+    expect(findChanges(once, { vault })).toEqual([]);
+  });
+});

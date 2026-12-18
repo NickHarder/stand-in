@@ -12,6 +12,10 @@ export type DetailCategory =
   | "government-id"
   | "bank-account"
   | "ip-address"
+  | "health-id"
+  | "crypto-wallet"
+  | "device-id"
+  | "profile-link"
   | "secret-key"
   | "street-address"
   | "postcode"
@@ -104,6 +108,10 @@ export const GROUP_OF_CATEGORY: Readonly<Record<DetailCategory, DetailGroup>> = 
   "government-id": "identifiers",
   "bank-account": "identifiers",
   "ip-address": "identifiers",
+  "health-id": "identifiers",
+  "crypto-wallet": "identifiers",
+  "device-id": "identifiers",
+  "profile-link": "contacts",
   "secret-key": "identifiers",
   "street-address": "addresses",
   postcode: "addresses",
