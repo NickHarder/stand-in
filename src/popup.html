@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Stand-In</title>
+    <style>
+      /* The extension family's tokens: cream and ink, Stand-In's plum, lilac on the dark ground. */
+      :root {
+        --ground: #f5f1e8;
+        --ink: #1f2430;
+        --muted: #666a76;
+        --hairline: #e4ded1;
+        --accent: #5b2a6e;
+        --on-accent: #ffffff;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #141a28;
+          --ink: #f5f1e8;
+          --muted: #a9adb8;
+          --hairline: #2a3142;
+          --accent: #c9a3e6;
+          --on-accent: #141a28;
+        }
+      }
+      body {
+        font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+        margin: 0;
+        width: 320px;
+        color: var(--ink);
+        background: var(--ground);
+      }
+      section {
+        padding: 12px 16px;
+      }
+      /* The family's header: the icon and the name, over a hairline. */
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--hairline);
+      }
+      .brand img {
+        display: block;
+      }
+      h1 {
+        font-size: 15px;
+        font-weight: 700;
+        margin: 0;
+      }
+      p {
+        margin: 0.25rem 0;
+      }
+      .site-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: 600;
+        gap: 8px;
+      }
+      .modes {
+        display: inline-flex;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+        border: 1px solid var(--accent);
+        border-radius: 1rem;
+        overflow: hidden;
+      }
+      .modes button {
+        font: inherit;
+        padding: 0.3rem 0.7rem;
+        border: 0;
+        background: transparent;
+        color: var(--accent);
+        cursor: pointer;
+      }
+      .modes button + button {
+        border-left: 1px solid var(--accent);
+      }
+      .modes button[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      .modes button:focus-visible,
+      a:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+      }
+      #hint,
+      #not-a-chat {
+        color: var(--muted);
+      }
+      /* The family's foot: quiet links over a hairline, the same order in every popup. */
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        padding: 10px 16px 14px;
+        border-top: 1px solid var(--hairline);
+        font-size: 12px;
+      }
+      a {
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="brand">
+      <img src="icons/icon-32.png" alt="" width="20" height="20" />
+      <h1>Stand-In</h1>
+    </header>
+    <section id="on-a-chat" hidden>
+      <div class="site-row">
+        <span id="site-label">On this chat</span>
+        <fieldset class="modes" aria-labelledby="site-label">
+          <button type="button" aria-pressed="false" data-mode="off">Off</button>
+          <button type="button" aria-pressed="false" data-mode="preview">Preview</button>
+          <button type="button" aria-pressed="false" data-mode="auto">Auto</button>
+        </fieldset>
+      </div>
+      <p id="hint" role="status"></p>
+    </section>
+    <section id="not-a-chat" hidden>
+      <p>Open ChatGPT, Claude, Gemini, Copilot or Perplexity, then paste into the chat.</p>
+    </section>
+    <footer>
+      <a href="options.html" target="_blank" rel="noopener">Settings</a>
+      <a href="welcome.html" target="_blank" rel="noopener">How it works</a>
+      <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+      <a href="https://nickharder.github.io/plot-armor-site/support.html#stand-in" target="_blank" rel="noopener">Report a problem</a>
+    </footer>
+    <script src="popup.js"></script>
+  </body>
+</html>

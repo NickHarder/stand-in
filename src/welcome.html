@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Stand-In is on</title>
+    <link rel="stylesheet" href="page-style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icons/icon-128.png" alt="" />
+        <h1>Stand-In is on</h1>
+      </header>
+      <p class="lead">
+        When you paste into ChatGPT, Claude, Gemini, Copilot or Perplexity, Stand-In holds the paste
+        and swaps the details that point to you before the chat sees them.
+      </p>
+
+      <h2>Try it</h2>
+      <p>Paste or type something here. Nothing you write here leaves this page.</p>
+      <textarea id="try-input" aria-label="Text to try">Hi, I'm Sarah Lee, 34, a law student at the University of Michigan graduating in 2028. Email me at sarah.lee@gmail.com.</textarea>
+      <p class="muted">What the chat would get:</p>
+      <div id="try-result" class="result" aria-live="polite"></div>
+
+      <h2>What changes</h2>
+      <p>
+        <strong>Swapped:</strong> names become Jane Doe, John Doe and others; emails and phone numbers
+        become example ones; card, ID and bank numbers and API keys become labels like [card number].
+        The same person keeps the same stand-in while the tab is open.
+      </p>
+      <p>
+        <strong>Widened:</strong> a town becomes its region, a school its kind ("a top law school"),
+        an employer its sector, an age a range ("early 30s"), a date its month and a graduation year
+        part of a decade. When several details together could point to you, one goes a step wider.
+        A place or date your question is about stays as written.
+      </p>
+
+      <h2>Checking a paste</h2>
+      <p>
+        Paste as usual. A panel shows the text as it will go in, each change marked. Click a change
+        to keep it as written, or use + and − to say more or less. Press <kbd>Enter</kbd> to paste
+        it, or <kbd>Esc</kbd> to cancel. "Paste original" pastes what you copied.
+      </p>
+      <p>
+        The detection is rules and lists, not a model, so it can miss things. Read the panel before
+        you send. In the popup you can switch a chat to Auto (changes go in at once, with Undo) or
+        Off.
+      </p>
+
+      <h2>Your privacy</h2>
+      <p>
+        Nothing leaves your browser. Stand-In rewrites the paste in this browser and keeps only its
+        settings. <a href="privacy.html">Read the privacy page.</a>
+      </p>
+      <p>
+        Something not right? <a href="https://nickharder.github.io/plot-armor-site/support.html#stand-in">Report a problem</a>.
+      </p>
+      <p class="muted">
+        Place names from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). First names from
+        the Moby lists (public domain).
+      </p>
+    </main>
+    <script src="welcome.js"></script>
+  </body>
+</html>

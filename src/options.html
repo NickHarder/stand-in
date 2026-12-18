@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Stand-In settings</title>
+    <link rel="stylesheet" href="page-style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icons/icon-128.png" alt="" />
+        <h1>Stand-In settings</h1>
+      </header>
+      <p class="lead">Changes save as you make them.</p>
+
+      <fieldset id="default-mode">
+        <legend>When you paste into a chat</legend>
+        <label><input type="radio" name="mode" value="preview" /> <span><strong>Preview.</strong> Check the changes, then press Enter.</span></label>
+        <label><input type="radio" name="mode" value="auto" /> <span><strong>Auto.</strong> Pastes go in changed, with Undo for a few seconds.</span></label>
+        <label><input type="radio" name="mode" value="off" /> <span><strong>Off.</strong> Pastes go in as copied.</span></label>
+        <p class="muted">The popup sets a different mode for one chat site.</p>
+      </fieldset>
+
+      <fieldset id="groups">
+        <legend>What to change</legend>
+      </fieldset>
+
+      <fieldset>
+        <legend>Replies</legend>
+        <label><input type="checkbox" id="show-real-details" /> <span>Show the real names and details in replies on your screen.</span></label>
+        <p class="muted">The chat still only has the stand-ins, but the real details then sit in the chat page, where its own scripts can read them.</p>
+      </fieldset>
+      <p id="saved" class="muted" role="status"></p>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
