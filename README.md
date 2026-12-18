@@ -24,6 +24,12 @@ details are tinted in the message box as they are typed, with a badge that count
 the panel, and a message sent with details still in it (by Enter or by the chat's send button) is
 held for the panel: "Send with changes", "Send as written", or Esc to keep editing.
 
+A private list (`src/core/custom-terms.ts`) holds the person's own words to always hide: an
+unusual name, a condition, a workplace, a place, anything else. Each has a kind, which says what it
+becomes (a name a stand-in, a condition "a health condition"...), or its own replacement. It is
+edited on the settings page or added from the panel ("Always hide a word…", with the selected
+text), kept in `chrome.storage.local` only, and wins over every rule, in code and in questions too.
+
 The plan it carries out is `Paste time PII generalisation.md` in the project's files. Not built
 yet from it: the Gemini Nano layer (Prompt API) for contextual details, roles and sensitive
 attributes; the optional bundled NER model; the "speak about me as someone" switch.

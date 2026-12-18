@@ -118,3 +118,40 @@ textarea {
 .result mark.generalised {
   box-shadow: inset 0 -2px 0 #c9a3e6;
 }
+/* The settings page's private list. */
+.terms {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.term-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1.2fr auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+.term-row input[type="text"],
+.term-row select {
+  font: inherit;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: 0.4rem;
+  background: #ffffff;
+  color: #1f2430;
+}
+.term-row button {
+  font: inherit;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--accent);
+  border-radius: 1rem;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+.term-row button[type="submit"] {
+  background: var(--accent);
+  color: var(--ground);
+}
