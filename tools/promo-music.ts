@@ -27,6 +27,8 @@ export interface MusicPlan {
   readonly grooveChords: readonly (readonly number[])[];
   /** The chord the end card holds. */
   readonly closingChord: readonly number[];
+  /** When the subtract stroke sweeps, if the cut has one: the family's sting plays on it. */
+  readonly subtractSeconds?: number;
 }
 
 /** The two channels of the mix, the same length. */
@@ -213,6 +215,28 @@ function stepsBetween(startSeconds: number, endSeconds: number, stepSeconds: num
   );
 }
 
+/**
+ * The family's sting, the same shape in every trailer: a soft swish, then three bright plucks
+ * rising root, fifth, octave, two octaves above a root. It plays on the subtract stroke and again
+ * on the end card, so the family is known by ear too.
+ */
+function placeFamilySting(mix: StereoMix, rootMidi: number, atSeconds: number): void {
+  const swish = lowPassed(noise(0.35, 4242), 2400).map(
+    (sample, sampleIndex) =>
+      sample * Math.sin((Math.PI * sampleIndex) / (0.35 * sampleRateInHertz)),
+  );
+  place(mix, swish, atSeconds, 0.22);
+  [0, 7, 12].forEach((interval, noteIndex) => {
+    place(
+      mix,
+      pluck(rootMidi + 24 + interval),
+      atSeconds + 0.18 + noteIndex * 0.09,
+      0.2,
+      -0.3 + noteIndex * 0.3,
+    );
+  });
+}
+
 /** Renders the whole track, as two channels at 44.1 kHz. */
 function renderMix(plan: MusicPlan): StereoMix {
   const sampleCount = Math.round(plan.totalSeconds * sampleRateInHertz);
@@ -283,6 +307,9 @@ function renderMix(plan: MusicPlan): StereoMix {
       Math.min(1, (closingLength - sampleIndex / sampleRateInHertz) / (closingLength * 0.6)),
   );
   place(mix, closingPad, plan.closeSeconds, 0.24);
+  const stingRoot = ((plan.closingChord[0] ?? 60) % 12) + 48;
+  if (plan.subtractSeconds !== undefined) placeFamilySting(mix, stingRoot, plan.subtractSeconds);
+  placeFamilySting(mix, stingRoot, plan.closeSeconds + 0.6);
   for (const [noteIndex, midiNote] of plan.closingChord.entries()) {
     place(
       mix,

@@ -15,7 +15,12 @@ import { join } from "node:path";
 
 import { chromium, type Page } from "playwright";
 
-import { type PictureBox, POPUP_WIDTH_PIXELS, takePromoShots } from "./promo-shots.ts";
+import {
+  type PictureBox,
+  POPUP_WIDTH_PIXELS,
+  type PromoShots,
+  takePromoShots,
+} from "./promo-shots.ts";
 import {
   cardPicture,
   type FamilyMember,
@@ -40,9 +45,6 @@ const STORE_IMAGES_FOLDER = join(REPOSITORY_ROOT, "store", "images");
 /** Stand-In's deep accent, as in `src/icons/icon.svg`. */
 const ACCENT_COLOR = "#5b2a6e";
 
-/** The part of the chat page the first screenshot shows: the panel and the message box. */
-const EFFECT_CROP: PictureBox = { x: 100, y: 100, width: 840, height: 640 };
-
 /** A PNG as a data address, for an `<img>`. */
 function dataAddressOf(pngBytes: Buffer): string {
   return `data:image/png;base64,${pngBytes.toString("base64")}`;
@@ -51,19 +53,6 @@ function dataAddressOf(pngBytes: Buffer): string {
 /** A PNG's width in CSS pixels: half its width in device pixels, from its header. */
 function cssWidthOf(png: Buffer): number {
   return png.readUInt32BE(16) / 2;
-}
-
-/** Part of a page's picture on a card, scaled to a height. */
-function croppedCardPicture(
-  pageDataUrl: string,
-  pageWidthPixels: number,
-  crop: PictureBox,
-  heightPixels: number,
-): string {
-  const scale = heightPixels / crop.height;
-  return `<div class="card" style="width:${crop.width * scale}px;height:${heightPixels}px;overflow:hidden">
-    <img alt="" src="${pageDataUrl}" style="display:block;width:${pageWidthPixels * scale}px;
-      margin:${-crop.y * scale}px 0 0 ${-crop.x * scale}px"></div>`;
 }
 
 /**
@@ -83,6 +72,19 @@ function stackedBeforeAfter(
     <div>${label(`Without ${member.name}`, familyColors.muted)}${cardPicture(beforeDataUrl, widthPixels, 400)}</div>
     <div>${label(`With ${member.name}`, member.deepAccent)}${cardPicture(afterDataUrl, widthPixels, 400)}</div>
   </div>`;
+}
+
+/** The message box without Stand-In, enlarged, each detail that points to the person lit. */
+function markedBoxHtml(shots: PromoShots): string {
+  const scale = 1.5;
+  const marks = shots.detailBoxesOnPage
+    .map(
+      (box: PictureBox) =>
+        `<div style="position:absolute;left:${(box.x - shots.boxOnPage.x - 2) * scale}px;top:${(box.y - shots.boxOnPage.y) * scale}px;width:${(box.width + 4) * scale}px;height:${(box.height + 3) * scale}px;background:rgba(201,163,230,.55);border-bottom:4px solid ${ACCENT_COLOR};border-radius:6px;mix-blend-mode:multiply"></div>`,
+    )
+    .join("");
+  return `<div class="card" style="position:relative;overflow:hidden;width:${cssWidthOf(shots.boxWithout) * scale}px">
+    <img alt="" src="${dataAddressOf(shots.boxWithout)}" style="display:block;width:100%">${marks}</div>`;
 }
 
 /** Draw one page of HTML at a size and return it as a PNG, once its pinned font has loaded. */
@@ -125,14 +127,9 @@ async function main(): Promise<void> {
       screenshotSizeInPixels,
       screenshotPage(
         fontFaceCss,
-        "Check what a chat learns about you.",
-        "Paste as usual. Stand-In shows each change before it goes in.",
-        croppedCardPicture(
-          dataAddressOf(shots.pageWithPanel),
-          cssWidthOf(shots.pageWithPanel),
-          EFFECT_CROP,
-          pictureAreaHeightInPixels.withSubline,
-        ),
+        "You\u2019re about to tell a chatbot all this.",
+        `${shots.detailBoxesOnPage.length} details about you, lit up. Stand-In catches them first.`,
+        markedBoxHtml(shots),
       ),
     ),
   );
@@ -143,7 +140,7 @@ async function main(): Promise<void> {
       screenshotSizeInPixels,
       screenshotPage(
         fontFaceCss,
-        "Ask the question. Leave out who you are.",
+        "The question stays. You don\u2019t.",
         "Your name becomes Jane Doe, your age a range, your town its state.",
         stackedBeforeAfter(
           standIn,
@@ -196,7 +193,7 @@ async function main(): Promise<void> {
       screenshotPage(
         fontFaceCss,
         familyClosingLine,
-        "No account, no analytics, no server. The rules run on your computer.",
+        "No account, no analytics, no server. The rules run in your browser.",
         cardPicture(dataAddressOf(shots.welcome), 1000, pictureAreaHeightInPixels.withSubline),
       ),
     ),
