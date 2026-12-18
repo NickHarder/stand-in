@@ -39,6 +39,7 @@ export const DEMO_DETAILS = [
   "34",
   "Boise",
   "Diego",
+  "(8)",
   "Patterson",
   "maria.gonzalez@gmail.com",
   "(208) 555-0143",

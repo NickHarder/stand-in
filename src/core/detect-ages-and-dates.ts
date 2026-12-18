@@ -55,6 +55,23 @@ const AGE_AND_SEX_PATTERN = /(?<![\w$£€.])(\d{2})\s?([FMfm])\b(?![\w'’])/g;
 const AGE_AFTER_INTRODUCTION_PATTERN =
   /\b(?:I'?m|I am|my name is)\s+[^,.\n\d]{1,40},\s*(\d{2})(?=\s*(?:,|\.|$)|\s+(?:and|from|living|with|a|an)\b)/gi;
 
+/** Words for people whose age is often written beside them: "my son (8)", "my mum, 67,". */
+const FAMILY_WORD_PATTERN =
+  /\b(?:sons?|daughters?|kids?|child(?:ren)?|boys?|girls?|babys?|babies|toddlers?|brothers?|sisters?|siblings?|twins?|nephews?|nieces?|grand(?:son|daughter|child|kid)s?|step(?:son|daughter)s?|mom|mum|mother|dad|father|parents?|wife|husband|partner|grand(?:ma|pa|mother|father))\b/i;
+
+/** How far back, in characters, a family word may stand from the age it introduces. */
+const FAMILY_WORD_REACH_CHARACTERS = 60;
+
+/** A bare age in brackets after a word, or between commas: "Diego (8)", "my daughter, 12,". */
+const BARE_AGE_PATTERN = /(?<=[A-Za-z])(?:\s*\((\d{1,2})\)|,\s*(\d{1,2})(?=\s*,))/g;
+
+/** Whether a family word stands shortly before a point, in the same sentence. */
+function followsAFamilyWord(text: string, index: number): boolean {
+  const before = text.slice(Math.max(0, index - FAMILY_WORD_REACH_CHARACTERS), index);
+  const sameSentence = before.split(/[.!?\n]/).at(-1) ?? "";
+  return FAMILY_WORD_PATTERN.test(sameSentence);
+}
+
 /** "age 34", "aged 34", "Age: 34". */
 const AGE_LABEL_PATTERN = /\b(age|aged)\s*:?\s*(\d{1,2})\b/gi;
 
@@ -197,6 +214,21 @@ export function detectAges(text: string): DetectedSpan[] {
       continue;
     }
     const startIndex = match.index + match[0].length - written.length;
+    spans.push({
+      startIndex,
+      endIndex: startIndex + written.length,
+      category: "age",
+      kind: "generalised",
+      ladder: [written, ageBand(age, 1), ageBand(age, 2), ageBand(age, 3)],
+    });
+  }
+  for (const match of text.matchAll(BARE_AGE_PATTERN)) {
+    const written = match[1] ?? match[2] ?? "";
+    if (!followsAFamilyWord(text, match.index)) {
+      continue;
+    }
+    const age = Number(written);
+    const startIndex = match.index + match[0].lastIndexOf(written);
     spans.push({
       startIndex,
       endIndex: startIndex + written.length,
