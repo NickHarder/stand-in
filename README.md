@@ -27,8 +27,9 @@ held for the panel: "Send with changes", "Send as written", or Esc to keep editi
 A private list (`src/core/custom-terms.ts`) holds the person's own words to always hide: an
 unusual name, a condition, a workplace, a place, anything else. Each has a kind, which says what it
 becomes (a name a stand-in, a condition "a health condition"...), or its own replacement. It is
-edited on the settings page or added from the panel ("Always hide a word…", with the selected
-text), kept in `chrome.storage.local` only, and wins over every rule, in code and in questions too.
+edited on the settings page, added from the panel ("Always hide a word…", with the selected
+text) or from the right-click menu on any selected text ("Always hide …", a kind under it;
+`src/core/always-hide-menu.ts`, run by the service worker), kept in `chrome.storage.local` only, and wins over every rule, in code and in questions too.
 
 The plan it carries out is `Paste time PII generalisation.md` in the project's files. Not built
 yet from it: the Gemini Nano layer (Prompt API) for contextual details, roles and sensitive
