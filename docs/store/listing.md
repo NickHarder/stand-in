@@ -56,7 +56,22 @@ No. Every script, rule and list is in the package.
 https://nickharder.github.io/plot-armor-site/stand-in/privacy.html (a copy of `src/privacy.html`,
 placed in the plot-armor-site repository).
 
-## Assets still to make
+## Images and video
 
-The five 1280x800 screenshots, both promo tiles and the promo video, in the family's frames (the
-other extensions' `store-frames` scripts), from the welcome page's try-it box and a demo chat page.
+Made from the built extension on the made-up chat page `store/demo-chat.html`, in the family's
+frames (`tools/store-frames.ts`, shared with the other extensions), by `node
+tools/make-store-images.ts` and `node tools/make-promo-videos.ts` after `npm run build`:
+
+| File | What it shows |
+|---|---|
+| `store/images/screenshot-1-effect.png` | "Check what a chat learns about you." The panel holding a paste. |
+| `store/images/screenshot-2-before-after.png` | "Ask the question. Leave out who you are." The message box without and with Stand-In. |
+| `store/images/screenshot-3-popup.png` | "Choose how much it asks, chat by chat." The popup. |
+| `store/images/screenshot-4-control.png` | "Keep any detail, or say even less." The panel with one change kept and one made vaguer. |
+| `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The welcome page. |
+| `store/images/promo-tile-440x280.png` | Small promo tile: icon and name. |
+| `store/images/marquee-tile-1400x560.png` | Marquee tile: icon, name and the panel. |
+| `store/promo-trailer.mp4` | 40 seconds, 1920x1080, with music, for the listing's YouTube video. |
+| `store/promo-video.mp4` | 19 seconds, 1280x720, silent, for social posts. |
+
+The captions are drafts for the owner's review.
