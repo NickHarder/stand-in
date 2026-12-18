@@ -272,3 +272,72 @@ describe("Stand-In on typing", () => {
     await held.close();
   });
 });
+
+/** Click an element of Stand-In's closed shadow root, found by its class, through the DevTools protocol. */
+async function clickInPanel(page: Page, className: string): Promise<void> {
+  const session = await context.newCDPSession(page);
+  type Node = {
+    backendNodeId: number;
+    attributes?: string[];
+    children?: Node[];
+    shadowRoots?: Node[];
+  };
+  const { root } = (await session.send("DOM.getDocument", { depth: -1, pierce: true })) as {
+    root: Node;
+  };
+  const find = (node: Node): Node | undefined => {
+    const attributes = node.attributes ?? [];
+    if (attributes[attributes.indexOf("class") + 1] === className) return node;
+    for (const child of [...(node.children ?? []), ...(node.shadowRoots ?? [])]) {
+      const found = find(child);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const target = find(root);
+  if (!target) throw new Error(`Nothing with class ${className} in the panel.`);
+  const { model } = (await session.send("DOM.getBoxModel", {
+    backendNodeId: target.backendNodeId,
+  })) as { model: { border: number[] } };
+  await session.detach();
+  const [left = 0, top = 0, , , right = 0, bottom = 0] = model.border;
+  await page.mouse.click((left + right) / 2, (top + bottom) / 2);
+}
+
+describe("the private list", () => {
+  it("hides a word added on the settings page", async () => {
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${extensionId}/options.html`);
+    await options.fill("#new-term", "Zephyrine");
+    await options.click('#add-term button[type="submit"]');
+    await options.getByText("Saved.").waitFor();
+    await expect.poll(() => options.locator("#my-terms li").count()).toBe(1);
+    await options.close();
+    const page = await typeInto("https://claude.ai/", "Ask Zephyrine about the rota.");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    expect(await sentMessages(page)).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sentMessages(page)).toEqual(["Ask Alex about the rota."]);
+    await page.close();
+  });
+
+  it("adds a word from the panel and hides it at once", async () => {
+    const page = await typeInto(
+      "https://claude.ai/",
+      "My cat Bluebell is sick. Email me at maria.gonzalez@gmail.com",
+    );
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    await clickInPanel(page, "link always");
+    await page.keyboard.type("Bluebell");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sentMessages(page)).toHaveLength(1);
+    const [sent] = await sentMessages(page);
+    expect(sent).not.toContain("Bluebell");
+    expect(sent).toContain("jane.doe@example.com");
+    await page.close();
+  });
+});

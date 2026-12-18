@@ -26,6 +26,22 @@
         <legend>What to change</legend>
       </fieldset>
 
+      <fieldset id="my-list">
+        <legend>Your private list</legend>
+        <p class="muted">
+          Words Stand-In always hides: an unusual name, a nickname, a condition, your workplace,
+          anything its rules would not know. The list stays on this device; it is never synced or
+          sent anywhere. Leave "becomes" empty for the usual stand-in.
+        </p>
+        <ul id="my-terms" class="terms"></ul>
+        <form id="add-term" class="term-row">
+          <input id="new-term" type="text" maxlength="80" placeholder="A word or phrase" aria-label="Word or phrase to always hide" required />
+          <select id="new-kind" aria-label="What it is"></select>
+          <input id="new-replacement" type="text" maxlength="80" placeholder="becomes (optional)" aria-label="What it becomes" />
+          <button type="submit">Add</button>
+        </form>
+      </fieldset>
+
       <fieldset>
         <legend>When you type</legend>
         <label><input type="checkbox" id="check-while-typing" /> <span>Mark details in the message box as you type, and check the message when you send it.</span></label>

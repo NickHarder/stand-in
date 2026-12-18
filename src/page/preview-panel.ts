@@ -8,6 +8,14 @@
  * "Paste original" is always one click away. The original never touches the chat page until the
  * person chooses it.
  */
+
+import {
+  CUSTOM_TERM_KIND_LABELS,
+  CUSTOM_TERM_KINDS,
+  type CustomTerm,
+  type CustomTermKind,
+  LONGEST_CUSTOM_TERM,
+} from "../core/custom-terms.ts";
 import { applyChanges } from "../core/rewrite.ts";
 import type { Change, DetailCategory } from "../core/types.ts";
 import { makeElement, makeIcon } from "./dom.ts";
@@ -15,6 +23,7 @@ import { PANEL_STYLESHEET } from "./panel-style.ts";
 
 /** What each kind of detail is called in the list. */
 const CATEGORY_LABELS: Readonly<Record<DetailCategory, string>> = {
+  custom: "your list",
   name: "name",
   email: "email",
   phone: "phone",
@@ -84,6 +93,11 @@ export interface PanelChoices {
   readonly onInsertOriginal: () => void;
   /** Close with nothing put in. */
   readonly onCancel: () => void;
+  /**
+   * Put a word on the person's private list, and give back the changes for the same text with it
+   * on the list. Absent, the panel offers no "Always hide".
+   */
+  readonly onAlwaysHide?: (term: CustomTerm) => Promise<readonly Change[]>;
 }
 
 /** The text a change shows at its rung, "(removed)" for an empty one. */
@@ -109,19 +123,140 @@ function shadowRootFor(document: Document): { root: ShadowRoot; container: HTMLE
 export class PreviewPanel {
   private readonly document: Document;
   private readonly container: HTMLElement;
+  private readonly root: ShadowRoot;
   private changes: Change[] = [];
+  /** The word being added to the private list, while its little form is open. */
+  private termDraft: string | null = null;
   private originalText = "";
   private choices: PanelChoices | null = null;
   private toastTimer: number | undefined;
 
   constructor(document: Document) {
     this.document = document;
-    this.container = shadowRootFor(document).container;
+    const { root, container } = shadowRootFor(document);
+    this.root = root;
+    this.container = container;
   }
 
   /** The element in Stand-In's shadow root that other drawings (the live marks) go in. */
   get layer(): HTMLElement {
     return this.container;
+  }
+
+  /** Whether the person is typing a word for the private list, so Enter and Esc are the form's. */
+  isEditingTerm(): boolean {
+    return this.choices !== null && this.termDraft !== null;
+  }
+
+  /** The text selected in the panel, or on the page, to offer as a word for the list. */
+  private selectedText(): string {
+    const rootSelection = (
+      this.root as ShadowRoot & { getSelection?: () => Selection | null }
+    ).getSelection?.();
+    const selected = rootSelection?.toString() || this.document.getSelection()?.toString() || "";
+    const trimmed = selected.trim();
+    return trimmed.length <= LONGEST_CUSTOM_TERM && !trimmed.includes("\n") ? trimmed : "";
+  }
+
+  /** Open the little form for a word to always hide, with the selected text in it. */
+  private startTerm(): void {
+    this.termDraft = this.selectedText();
+    this.redraw();
+    this.container.querySelector<HTMLInputElement>(".term-text")?.focus();
+  }
+
+  /** Put the drafted word on the list and show the changes with it. */
+  private async addTerm(text: string, kind: CustomTermKind): Promise<void> {
+    const onAlwaysHide = this.choices?.onAlwaysHide;
+    if (!onAlwaysHide || text.trim() === "") return;
+    const before = this.changes;
+    const after = await onAlwaysHide({ text: text.trim(), kind, replacement: "" });
+    this.changes = after.map((change) => {
+      const same = before.find(
+        (old) =>
+          old.startIndex === change.startIndex &&
+          old.endIndex === change.endIndex &&
+          old.category === change.category,
+      );
+      return same ? { ...change, level: same.level, onLevel: same.onLevel } : change;
+    });
+    this.termDraft = null;
+    this.redraw();
+  }
+
+  /** Close the little form without adding. */
+  private cancelTerm(): void {
+    this.termDraft = null;
+    this.redraw();
+  }
+
+  /** The "Always hide" link, or its little form while a word is being added. */
+  private alwaysHideBlock(): HTMLElement | null {
+    const document = this.document;
+    if (!this.choices?.onAlwaysHide) return null;
+    if (this.termDraft === null) {
+      return makeElement(document, "button", {
+        className: "link always",
+        text: "Always hide a word…",
+        attributes: {
+          type: "button",
+          title: "Select a word in the preview first, or type it. It goes on your private list.",
+        },
+        onClick: () => this.startTerm(),
+      });
+    }
+    const input = makeElement(document, "input", {
+      className: "term-text",
+      attributes: {
+        type: "text",
+        maxlength: String(LONGEST_CUSTOM_TERM),
+        placeholder: "A word or phrase",
+        "aria-label": "Word or phrase to always hide",
+      },
+    });
+    input.value = this.termDraft;
+    input.addEventListener("input", () => {
+      this.termDraft = input.value;
+    });
+    const select = makeElement(document, "select", {
+      className: "term-kind",
+      attributes: { "aria-label": "What it is" },
+    });
+    for (const kind of CUSTOM_TERM_KINDS) {
+      const option = makeElement(document, "option", {
+        text: CUSTOM_TERM_KIND_LABELS[kind],
+        attributes: { value: kind },
+      });
+      select.append(option);
+    }
+    const add = (): void => {
+      void this.addTerm(input.value, select.value as CustomTermKind);
+    };
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        add();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        this.cancelTerm();
+      }
+    });
+    return makeElement(document, "div", { className: "term-form" }, [
+      input,
+      select,
+      makeElement(document, "button", {
+        className: "primary small",
+        text: "Always hide",
+        attributes: { type: "button" },
+        onClick: add,
+      }),
+      makeElement(document, "button", {
+        className: "link",
+        text: "Cancel",
+        attributes: { type: "button" },
+        onClick: () => this.cancelTerm(),
+      }),
+    ]);
   }
 
   /** Whether the panel is open. */
@@ -140,6 +275,7 @@ export class PreviewPanel {
     this.changes = [...changes];
     this.choices = choices;
     this.hideToast();
+    this.termDraft = null;
     this.render(anchor);
   }
 
@@ -333,6 +469,7 @@ export class PreviewPanel {
             this.changes.map((change) => this.changeRow(change)),
           ),
           makeElement(document, "p", { className: "hint", text: MAY_MISS_LINE }),
+          ...[this.alwaysHideBlock()].filter((block): block is HTMLElement => block !== null),
         ]),
         makeElement(document, "div", { className: "actions" }, [
           makeElement(

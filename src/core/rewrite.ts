@@ -12,6 +12,7 @@
  *   ("what can I do near Troy this weekend?") is left as written, and offered as a change the
  *   person can turn on.
  */
+import { type CustomTerm, detectCustomTerms } from "./custom-terms.ts";
 import { detectAges, detectDates } from "./detect-ages-and-dates.ts";
 import { detectIdentifiers } from "./detect-identifiers.ts";
 import { detectNames } from "./detect-names.ts";
@@ -30,6 +31,7 @@ import {
 
 /** Which detector's span wins where two overlap: higher first. */
 const CATEGORY_PRIORITY: Readonly<Record<DetailCategory, number>> = {
+  custom: 110,
   email: 100,
   "secret-key": 99,
   "card-number": 98,
@@ -67,6 +69,7 @@ const KEPT_IN_THE_QUESTION: ReadonlySet<DetailCategory> = new Set([
  * or a name in a variable is part of the code.
  */
 const CHANGED_IN_CODE: ReadonlySet<DetailCategory> = new Set([
+  "custom",
   "email",
   "secret-key",
   "card-number",
@@ -137,6 +140,8 @@ export interface RewriteOptions {
   readonly groupsTurnedOff?: ReadonlySet<DetailGroup>;
   /** The tab's vault, so a person keeps one stand-in across pastes. */
   readonly vault?: StandInVault;
+  /** The person's own list of words to always hide. */
+  readonly customTerms?: readonly CustomTerm[];
 }
 
 /** Keep one span per stretch of text: the higher priority, then the longer. */
@@ -195,6 +200,7 @@ export function findChanges(text: string, options: RewriteOptions = {}): Change[
   const groupsTurnedOff = options.groupsTurnedOff ?? new Set<DetailGroup>();
   vault.avoidWordsOf(text);
   const spansBeforeNames = withoutOverlaps([
+    ...detectCustomTerms(text, options.customTerms ?? [], vault),
     ...detectIdentifiers(text, vault),
     ...detectNumberedIds(text, vault),
     ...detectDates(text),

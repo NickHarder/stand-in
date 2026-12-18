@@ -14,6 +14,8 @@
  * A paste with nothing to change goes through untouched in every mode, as does a paste of files.
  * Nothing is sent anywhere: the rewriting is rules and lists bundled in this script.
  */
+
+import { type CustomTerm, withCustomTerm } from "./core/custom-terms.ts";
 import { anyChangeMade, applyChanges, findChanges, isAlreadyAStandIn } from "./core/rewrite.ts";
 import { StandInVault } from "./core/stand-ins.ts";
 import type { Change } from "./core/types.ts";
@@ -32,9 +34,11 @@ import { watchReplies } from "./page/replies.ts";
 import { startTypingCheck } from "./page/typing-check.ts";
 import {
   DEFAULT_SETTINGS,
+  loadSettings,
   modeForSite,
   SETTINGS_KEY,
   type Settings,
+  saveSettings,
   settingsFrom,
 } from "./settings.ts";
 
@@ -57,6 +61,14 @@ let stopWatchingReplies: (() => void) | null = null;
 function thePanel(): PreviewPanel {
   panel ??= new PreviewPanel(document);
   return panel;
+}
+
+/** Put a word on the person's private list, in storage and in the settings read here at once. */
+async function addToPrivateList(term: CustomTerm): Promise<void> {
+  const latest = await loadSettings();
+  const customTerms = withCustomTerm(latest.customTerms, term);
+  await saveSettings({ ...latest, customTerms });
+  settings = { ...settings, customTerms };
 }
 
 /** Where the caret is on screen, for the panel to open beside. */
@@ -100,6 +112,14 @@ function openPreview(
       putIn(composer, saved, originalText);
     },
     onCancel: () => restoreSelection(composer, saved),
+    onAlwaysHide: async (term) => {
+      await addToPrivateList(term);
+      return findChanges(originalText, {
+        vault,
+        groupsTurnedOff: new Set(settings.groupsTurnedOff),
+        customTerms: settings.customTerms,
+      });
+    },
   });
 }
 
@@ -146,14 +166,16 @@ const typingCheck = startTypingCheck({
   isOn: () => settings.checkWhileTyping && modeForSite(settings, location.host) !== "off",
   changesIn: (text, purpose) => {
     const groupsTurnedOff = new Set(settings.groupsTurnedOff);
+    const customTerms = settings.customTerms;
     if (purpose === "send") {
-      return findChanges(text, { vault, groupsTurnedOff });
+      return findChanges(text, { vault, groupsTurnedOff, customTerms });
     }
-    return findChanges(text, { groupsTurnedOff }).filter(
+    return findChanges(text, { groupsTurnedOff, customTerms }).filter(
       (change) => !isAlreadyAStandIn(change.original, vault),
     );
   },
   panel: thePanel,
+  addToPrivateList,
 });
 
 /** Hold a paste into a chat's box, if there is anything to change in it. */
@@ -169,6 +191,7 @@ function onPaste(event: ClipboardEvent): void {
   const changes = findChanges(originalText, {
     vault,
     groupsTurnedOff: new Set(settings.groupsTurnedOff),
+    customTerms: settings.customTerms,
   });
   if (changes.length === 0 || (mode === "auto" && !anyChangeMade(changes))) return;
   event.preventDefault();
@@ -182,7 +205,7 @@ function onPaste(event: ClipboardEvent): void {
 
 /** While the panel is open, Enter pastes the changed text and Esc cancels; the chat never sees them. */
 function onKeyDown(event: KeyboardEvent): void {
-  if (!panel?.isOpen() || event.isComposing) return;
+  if (!panel?.isOpen() || panel.isEditingTerm() || event.isComposing) return;
   if (
     event.key === "Enter" &&
     !event.shiftKey &&
