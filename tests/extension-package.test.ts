@@ -64,6 +64,12 @@ describe("the settings", () => {
     });
   });
 
+  it("check typing from install, until the person turns it off", () => {
+    expect(DEFAULT_SETTINGS.checkWhileTyping).toBe(true);
+    expect(settingsFrom({ checkWhileTyping: false }).checkWhileTyping).toBe(false);
+    expect(settingsFrom({ checkWhileTyping: "no" }).checkWhileTyping).toBe(true);
+  });
+
   it("let one site have its own mode", () => {
     const settings = withSiteMode(DEFAULT_SETTINGS, "claude.ai", "auto");
     expect(modeForSite(settings, "claude.ai")).toBe("auto");

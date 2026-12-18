@@ -158,3 +158,59 @@ export function selectInsertedText(composer: Composer, insertedText: string): bo
   selection?.addRange(range);
   return true;
 }
+
+/** The whole text of a composer, as the person reads it. */
+export function composerText(composer: Composer): string {
+  return isTextField(composer) ? composer.value : composer.innerText;
+}
+
+/** Select everything in a composer, so typing replaces it. */
+export function selectWholeComposer(composer: Composer): void {
+  composer.focus({ preventScroll: true });
+  if (isTextField(composer)) {
+    composer.select();
+    return;
+  }
+  const range = composer.ownerDocument.createRange();
+  range.selectNodeContents(composer);
+  const selection = composer.ownerDocument.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+/** The elements that end a block of text in a rich editor. */
+const BLOCK_SELECTOR = "p, div, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th";
+
+/** One text node of a rich composer, and where its text starts in `TextMap.text`. */
+export interface TextPiece {
+  readonly node: Text;
+  readonly start: number;
+}
+
+/** A rich composer's text, made of its text nodes, with where each node sits in it. */
+export interface TextMap {
+  readonly text: string;
+  readonly pieces: readonly TextPiece[];
+}
+
+/**
+ * A rich composer's text built from its text nodes, a line break between blocks, so an offset in
+ * the text leads back to a node and an offset in it.
+ */
+export function textMapOf(composer: HTMLElement): TextMap {
+  const walker = composer.ownerDocument.createTreeWalker(composer, NodeFilter.SHOW_TEXT);
+  const pieces: TextPiece[] = [];
+  let text = "";
+  let lastBlock: Element | null = null;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const textNode = node as Text;
+    const block = textNode.parentElement?.closest(BLOCK_SELECTOR) ?? composer;
+    if (pieces.length > 0 && block !== lastBlock) {
+      text += "\n";
+    }
+    lastBlock = block;
+    pieces.push({ node: textNode, start: text.length });
+    text += textNode.data;
+  }
+  return { text, pieces };
+}

@@ -7,10 +7,14 @@
  *   pastes the changed text, Esc cancels, "Paste original" pastes what was copied.
  * - Auto: the changed text goes in at once, and a toast offers Review and Undo for eight seconds.
  *
+ * Typing is checked too, unless the site is Off or the setting is (`page/typing-check.ts`): the
+ * details are marked in the box as they are typed, and a message sent with details still in it is
+ * held for the panel.
+ *
  * A paste with nothing to change goes through untouched in every mode, as does a paste of files.
  * Nothing is sent anywhere: the rewriting is rules and lists bundled in this script.
  */
-import { anyChangeMade, applyChanges, findChanges } from "./core/rewrite.ts";
+import { anyChangeMade, applyChanges, findChanges, isAlreadyAStandIn } from "./core/rewrite.ts";
 import { StandInVault } from "./core/stand-ins.ts";
 import type { Change } from "./core/types.ts";
 import {
@@ -25,6 +29,7 @@ import {
 } from "./page/composer.ts";
 import { PreviewPanel } from "./page/preview-panel.ts";
 import { watchReplies } from "./page/replies.ts";
+import { startTypingCheck } from "./page/typing-check.ts";
 import {
   DEFAULT_SETTINGS,
   modeForSite,
@@ -90,7 +95,10 @@ function openPreview(
 ): void {
   thePanel().open(originalText, changes, caretRectangle(composer), {
     onInsertChanged: (text) => putIn(composer, saved, text),
-    onInsertOriginal: () => putIn(composer, saved, originalText),
+    onInsertOriginal: () => {
+      typingCheck.keepAsWritten(changes.map((change) => change.original));
+      putIn(composer, saved, originalText);
+    },
     onCancel: () => restoreSelection(composer, saved),
   });
 }
@@ -118,6 +126,7 @@ function insertAutomatically(
         label: "Undo",
         run: () => {
           if (selectInsertedText(composer, changedText)) {
+            typingCheck.keepAsWritten(changes.map((change) => change.original));
             insertIntoComposer(composer, originalText);
           }
         },
@@ -126,6 +135,26 @@ function insertAutomatically(
     TOAST_SECONDS,
   );
 }
+
+/**
+ * The typing check: marks as the person types, and a hold on send. It follows the site's mode
+ * (Off turns it off) and its own setting. Marks are found with a fresh vault, so they hand out
+ * no stand-ins as words are half typed, and the tab's stand-ins are never marked.
+ */
+const typingCheck = startTypingCheck({
+  document,
+  isOn: () => settings.checkWhileTyping && modeForSite(settings, location.host) !== "off",
+  changesIn: (text, purpose) => {
+    const groupsTurnedOff = new Set(settings.groupsTurnedOff);
+    if (purpose === "send") {
+      return findChanges(text, { vault, groupsTurnedOff });
+    }
+    return findChanges(text, { groupsTurnedOff }).filter(
+      (change) => !isAlreadyAStandIn(change.original, vault),
+    );
+  },
+  panel: thePanel,
+});
 
 /** Hold a paste into a chat's box, if there is anything to change in it. */
 function onPaste(event: ClipboardEvent): void {
@@ -201,5 +230,6 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "local" && changed) {
     settings = settingsFrom(changed.newValue);
     followRepliesSetting();
+    typingCheck.refresh();
   }
 });
