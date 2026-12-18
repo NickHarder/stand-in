@@ -15,6 +15,7 @@
 import { detectAges, detectDates } from "./detect-ages-and-dates.ts";
 import { detectIdentifiers } from "./detect-identifiers.ts";
 import { detectNames } from "./detect-names.ts";
+import { detectNumberedIds } from "./detect-numbered-ids.ts";
 import { detectOrganisations } from "./detect-organisations.ts";
 import { detectPlaces } from "./detect-places.ts";
 import { StandInVault } from "./stand-ins.ts";
@@ -35,6 +36,10 @@ const CATEGORY_PRIORITY: Readonly<Record<DetailCategory, number>> = {
   "bank-account": 97,
   "government-id": 96,
   "ip-address": 95,
+  "health-id": 96,
+  "crypto-wallet": 97,
+  "device-id": 95,
+  "profile-link": 92,
   phone: 90,
   "street-address": 85,
   postcode: 84,
@@ -67,6 +72,8 @@ const CHANGED_IN_CODE: ReadonlySet<DetailCategory> = new Set([
   "card-number",
   "government-id",
   "bank-account",
+  "health-id",
+  "crypto-wallet",
   "phone",
 ]);
 
@@ -170,6 +177,18 @@ export function profileKindCount(text: string, spans: readonly DetectedSpan[]): 
   return kinds.size;
 }
 
+/** An email at the domains kept for examples, or a phone in the 555-0100 to 555-0199 range. */
+const STAND_IN_SHAPE_PATTERN =
+  /^(?:[\w.+-]+@example\.(?:com|org|net)|\(?555\)?[\s.-]*555[\s.-]*01\d\d)$/i;
+
+/**
+ * Whether a span's text is a stand-in already: one this tab's vault gave out, or one in the
+ * shapes stand-ins take. A message checked again before it is sent keeps its stand-ins.
+ */
+export function isAlreadyAStandIn(written: string, vault: StandInVault): boolean {
+  return vault.isStandIn(written) || STAND_IN_SHAPE_PATTERN.test(written.trim());
+}
+
 /** Find the changes for a paste, each at its chosen rung. */
 export function findChanges(text: string, options: RewriteOptions = {}): Change[] {
   const vault = options.vault ?? new StandInVault();
@@ -177,6 +196,7 @@ export function findChanges(text: string, options: RewriteOptions = {}): Change[
   vault.avoidWordsOf(text);
   const spansBeforeNames = withoutOverlaps([
     ...detectIdentifiers(text, vault),
+    ...detectNumberedIds(text, vault),
     ...detectDates(text),
     ...detectAges(text),
     ...detectOrganisations(text),
@@ -192,6 +212,7 @@ export function findChanges(text: string, options: RewriteOptions = {}): Change[
   const spans = withoutOverlaps(allSpans).filter(
     (span) =>
       !groupsTurnedOff.has(GROUP_OF_CATEGORY[span.category]) &&
+      !isAlreadyAStandIn(text.slice(span.startIndex, span.endIndex), vault) &&
       (CHANGED_IN_CODE.has(span.category) || !isInCode(span)),
   );
   const kindCount = profileKindCount(text, spans);

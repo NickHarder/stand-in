@@ -1,6 +1,7 @@
 /**
  * Stand-In's settings, kept in `chrome.storage.local`: what a paste does on each chat site, which
- * kinds of detail are changed, and whether replies show the real details again.
+ * kinds of detail are changed, whether typing is checked too, and whether replies show the real
+ * details again.
  */
 import { DETAIL_GROUPS, type DetailGroup } from "./core/types.ts";
 
@@ -20,20 +21,27 @@ export interface Settings {
   readonly groupsTurnedOff: readonly DetailGroup[];
   /** Whether the chat's replies show the real details in place of the stand-ins. */
   readonly showRealDetailsInReplies: boolean;
+  /**
+   * Whether what the person types is checked too: details are marked in the message box as they
+   * are typed, and a message that still holds some is held when it is sent, for the panel.
+   */
+  readonly checkWhileTyping: boolean;
 }
 
 /** The key the settings are stored under. */
 export const SETTINGS_KEY = "settings";
 
 /**
- * The settings of a new install: Preview everywhere, every group on, replies left as they are.
- * Installing is the opt-in the plan asks for; Preview shows every change before it goes in.
+ * The settings of a new install: Preview everywhere, every group on, replies left as they are,
+ * typing checked. Installing is the opt-in the plan asks for; Preview shows every change before it
+ * goes in, and the check on send shows them before a typed message goes.
  */
 export const DEFAULT_SETTINGS: Settings = {
   defaultMode: "preview",
   siteModes: {},
   groupsTurnedOff: [],
   showRealDetailsInReplies: false,
+  checkWhileTyping: true,
 };
 
 /** Whether a value is a paste mode. */
@@ -66,6 +74,7 @@ export function settingsFrom(stored: unknown): Settings {
       (DETAIL_GROUPS as readonly unknown[]).includes(group),
     ),
     showRealDetailsInReplies: record.showRealDetailsInReplies === true,
+    checkWhileTyping: record.checkWhileTyping !== false,
   };
 }
 

@@ -7,8 +7,9 @@
  *   sends on Enter, as ProseMirror-based composers do;
  * - at claude.ai, a plain textarea that sends on Enter.
  *
- * A real clipboard paste (Ctrl+V) is used throughout. The preview panel lives in a closed shadow
- * root, so the tests drive it by its keys: Enter pastes the changed text, Esc cancels.
+ * A real clipboard paste (Ctrl+V) is used for pastes, and real key presses for typing. The panel
+ * and the marks live in a closed shadow root, so the tests drive the panel by its keys (Enter for
+ * its first button, Esc to cancel) and count the marks through the DevTools protocol.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,6 +24,7 @@ const BUILT_EXTENSION_FOLDER = join(import.meta.dirname, "..", "dist");
 /** A rich editor that, like ProseMirror, takes a paste itself and sends on Enter. */
 const RICH_CHAT_PAGE = `<!doctype html><html><body>
 <div id="composer" contenteditable="true" style="min-height:80px;border:1px solid #ccc"></div>
+<button id="send" aria-label="Send message">↑</button>
 <script>
   window.sentMessages = [];
   const composer = document.getElementById("composer");
@@ -36,6 +38,9 @@ const RICH_CHAT_PAGE = `<!doctype html><html><body>
       event.preventDefault();
       window.sentMessages.push(composer.innerText);
     }
+  });
+  document.getElementById("send").addEventListener("click", () => {
+    window.sentMessages.push(composer.innerText);
   });
 </script></body></html>`;
 
@@ -185,5 +190,85 @@ describe("Stand-In on the chat pages", () => {
     await expect.poll(() => composerText(offPage)).toBe(PERSONAL_TEXT);
     await offPage.close();
     await chooseDefaultMode("preview");
+  });
+});
+
+/** The messages a chat page has sent. */
+async function sentMessages(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { sentMessages: string[] }).sentMessages);
+}
+
+/** How many marks Stand-In draws over the box now, read through its closed shadow root. */
+async function markCount(page: Page): Promise<number> {
+  const session = await context.newCDPSession(page);
+  const { root } = (await session.send("DOM.getDocument", { depth: -1, pierce: true })) as {
+    root: { attributes?: string[]; children?: unknown[]; shadowRoots?: unknown[] };
+  };
+  await session.detach();
+  type Node = { attributes?: string[]; children?: Node[]; shadowRoots?: Node[] };
+  const count = (node: Node): number => {
+    const attributes = node.attributes ?? [];
+    const isMark = attributes[attributes.indexOf("class") + 1] === "live-mark";
+    const below = [...(node.children ?? []), ...(node.shadowRoots ?? [])];
+    return (isMark ? 1 : 0) + below.reduce((total, child) => total + count(child), 0);
+  };
+  return count(root as Node);
+}
+
+/** Open a chat page and type into its composer, key by key. */
+async function typeInto(address: string, text: string): Promise<Page> {
+  const page = await context.newPage();
+  await page.goto(address);
+  await page.click("#composer");
+  await page.keyboard.type(text);
+  return page;
+}
+
+describe("Stand-In on typing", () => {
+  const typed = "Write to my landlord. My email is maria.gonzalez@gmail.com";
+
+  it("marks the details as they are typed", async () => {
+    const page = await typeInto("https://chatgpt.com/", typed);
+    await expect.poll(() => markCount(page)).toBeGreaterThan(0);
+    await page.close();
+  });
+
+  it("holds a typed message on Enter, then sends it with the changes", async () => {
+    const page = await typeInto("https://claude.ai/", typed);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    expect(await sentMessages(page)).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => sentMessages(page))
+      .toEqual(["Write to my landlord. My email is jane.doe@example.com"]);
+    await page.close();
+  });
+
+  it("holds a typed message on the send button, then clicks it again with the changes", async () => {
+    const page = await typeInto("https://chatgpt.com/", typed);
+    await page.click("#send");
+    await page.waitForTimeout(200);
+    expect(await sentMessages(page)).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sentMessages(page)).toHaveLength(1);
+    expect((await sentMessages(page))[0]).toContain("jane.doe@example.com");
+    expect((await sentMessages(page))[0]).not.toContain("maria");
+    await page.close();
+  });
+
+  it("lets a typed message with nothing personal go at once, and Esc keeps editing", async () => {
+    const plain = await typeInto("https://claude.ai/", "Summarise this in three bullets.");
+    await plain.keyboard.press("Enter");
+    await expect.poll(() => sentMessages(plain)).toEqual(["Summarise this in three bullets."]);
+    await plain.close();
+    const held = await typeInto("https://claude.ai/", typed);
+    await held.keyboard.press("Enter");
+    await held.waitForTimeout(200);
+    await held.keyboard.press("Escape");
+    await held.waitForTimeout(200);
+    expect(await sentMessages(held)).toEqual([]);
+    expect(await composerText(held)).toBe(typed);
+    await held.close();
   });
 });

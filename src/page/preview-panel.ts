@@ -22,6 +22,10 @@ const CATEGORY_LABELS: Readonly<Record<DetailCategory, string>> = {
   "government-id": "ID number",
   "bank-account": "bank account",
   "ip-address": "IP address",
+  "health-id": "health ID",
+  "crypto-wallet": "wallet",
+  "device-id": "device address",
+  "profile-link": "profile link",
   "secret-key": "key",
   "street-address": "street",
   postcode: "postcode",
@@ -37,8 +41,43 @@ const CATEGORY_LABELS: Readonly<Record<DetailCategory, string>> = {
 export const MAY_MISS_LINE =
   "Basic detection: some details may be missed. Read it before you send.";
 
+/** The words on the panel's buttons, and what it calls the text it holds. */
+export interface PanelWords {
+  /** The dialog's name for screen readers. */
+  readonly title: string;
+  readonly primary: string;
+  readonly original: string;
+  readonly cancel: string;
+}
+
+/** The panel's words for a held paste. */
+export const PASTE_WORDS: PanelWords = {
+  title: "Stand-In: check your paste",
+  primary: "Paste with changes",
+  original: "Paste original",
+  cancel: "Cancel",
+};
+
+/** The panel's words for a typed message held as it was sent. */
+export const SEND_WORDS: PanelWords = {
+  title: "Stand-In: check your message",
+  primary: "Send with changes",
+  original: "Send as written",
+  cancel: "Edit",
+};
+
+/** The panel's words for a typed message opened from the badge. */
+export const REVIEW_WORDS: PanelWords = {
+  title: "Stand-In: check your message",
+  primary: "Make the changes",
+  original: "Keep as written",
+  cancel: "Close",
+};
+
 /** What the panel reports back. */
 export interface PanelChoices {
+  /** The words on its buttons; a paste's when absent. */
+  readonly words?: PanelWords;
   /** Put the changed text in. */
   readonly onInsertChanged: (text: string, changes: readonly Change[]) => void;
   /** Put the original in. */
@@ -78,6 +117,11 @@ export class PreviewPanel {
   constructor(document: Document) {
     this.document = document;
     this.container = shadowRootFor(document).container;
+  }
+
+  /** The element in Stand-In's shadow root that other drawings (the live marks) go in. */
+  get layer(): HTMLElement {
+    return this.container;
   }
 
   /** Whether the panel is open. */
@@ -264,6 +308,7 @@ export class PreviewPanel {
   /** Draw the panel near an anchor, or in place of the panel drawn before. */
   private render(anchor: DOMRect, replacing: HTMLElement | null = null): void {
     const document = this.document;
+    const words = this.choices?.words ?? PASTE_WORDS;
     const madeCount = this.changes.filter((change) => change.level > 0).length;
     const summary = `${madeCount} of ${this.changes.length} ${this.changes.length === 1 ? "detail" : "details"} changed`;
     const panel = makeElement(
@@ -271,7 +316,7 @@ export class PreviewPanel {
       "div",
       {
         className: "panel",
-        attributes: { role: "dialog", "aria-label": "Stand-In: check your paste" },
+        attributes: { role: "dialog", "aria-label": words.title },
       },
       [
         makeElement(document, "div", { className: "brand" }, [
@@ -298,11 +343,11 @@ export class PreviewPanel {
               attributes: { type: "button" },
               onClick: () => this.insertChanged(),
             },
-            ["Paste with changes", makeElement(document, "kbd", { text: "Enter" })],
+            [words.primary, makeElement(document, "kbd", { text: "Enter" })],
           ),
           makeElement(document, "button", {
             className: "secondary",
-            text: "Paste original",
+            text: words.original,
             attributes: { type: "button" },
             onClick: () => this.insertOriginal(),
           }),
@@ -314,7 +359,7 @@ export class PreviewPanel {
               attributes: { type: "button" },
               onClick: () => this.cancel(),
             },
-            ["Cancel", makeElement(document, "kbd", { text: "Esc" })],
+            [words.cancel, makeElement(document, "kbd", { text: "Esc" })],
           ),
         ]),
       ],

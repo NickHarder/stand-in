@@ -70,4 +70,18 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   box-shadow: 0 8px 28px rgba(20, 26, 40, 0.25); max-width: min(420px, calc(100vw - 32px));
 }
 .toast .link { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 2px 4px; }
+.live-mark {
+  position: fixed; z-index: 2147483646; pointer-events: none; border-radius: 3px;
+  background: rgba(201, 163, 230, 0.32); box-shadow: inset 0 -2px 0 #5b2a6e;
+}
+.live-copy {
+  position: fixed; z-index: -1; visibility: hidden; overflow: hidden; border-style: solid;
+  border-color: transparent; overflow-wrap: break-word; word-wrap: break-word;
+}
+.live-badge {
+  position: fixed; z-index: 2147483646; display: inline-flex; align-items: center; gap: 5px;
+  font: 600 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--accent);
+  background: var(--ground); border: 1px solid var(--hairline); border-radius: 999px;
+  padding: 4px 9px 4px 6px; box-shadow: 0 2px 10px rgba(20, 26, 40, 0.18);
+}
 `;
