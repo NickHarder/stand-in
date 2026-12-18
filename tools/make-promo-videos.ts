@@ -264,7 +264,7 @@ const STAGE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><
     <div class="at centered caption pop" id="problem-caption" style="top:50px">A chat keeps what you paste.</div>
     <img class="at window pop" id="problem-box" src="${dataAddressOf(shots.boxWithout, "image/png")}" style="left:${BOX_LEFT_PIXELS}px;top:${BOX_PLACE.top}px;width:${BOX_WIDTH_PIXELS * BOX_PLACE.scale}px" alt="">
     ${DETAIL_RINGS.map((ring, ringIndex) => `<div class="ring" id="problem-ring-${ringIndex}" style="left:${ring.left}px;top:${ring.top}px;width:${ring.width}px;height:${ring.height}px"></div>`).join("")}
-    <div class="at centered sub pop" id="problem-sub" style="top:${BOX_PLACE.top + 250}px">Your name, your age, your town, your son’s name, your email.</div>
+    <div class="at centered sub pop" id="problem-sub" style="top:${BOX_PLACE.top + 250}px">Your name, your age, your town, your son’s name and age, your email.</div>
   </div>
 
   <div class="scene" id="fix">

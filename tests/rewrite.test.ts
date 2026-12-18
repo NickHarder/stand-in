@@ -136,6 +136,21 @@ describe("ages, dates and years", () => {
     );
   });
 
+  it("bands a family member's age written in brackets or between commas", () => {
+    expect(rewritten("My son Diego (8) has ADHD.")).toBe("My son John (5 to 9) has ADHD.");
+    expect(rewritten("My kids, Diego (8) and Lucia (14), fight.")).toBe(
+      "My kids, John (5 to 9) and Jane (early teens), fight.",
+    );
+    expect(rewritten("My daughter, 12, wants a phone.")).toBe(
+      "My daughter, 10 to 12, wants a phone.",
+    );
+  });
+
+  it("leaves a number in brackets that is not about a person", () => {
+    expect(rewritten("See Section (2) of the lease.")).toBe("See Section (2) of the lease.");
+    expect(rewritten("Step (3) failed twice.")).toBe("Step (3) failed twice.");
+  });
+
   it("does not read minutes, money or small numbers as ages", () => {
     expect(rewritten("I'm 5 minutes away.")).toBe("I'm 5 minutes away.");
     expect(rewritten("I'm 20% done.")).toBe("I'm 20% done.");
