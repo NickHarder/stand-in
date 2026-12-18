@@ -1,0 +1,387 @@
+/**
+ * Ages, dates and years, generalised into bands: 34 becomes "early 30s", 14 March 1987 becomes
+ * "March 1987" (or "the late 1980s" for a birth date), 2028 after "graduating in" becomes "the
+ * late 2020s".
+ */
+import { indefiniteArticleFor, textJustAfter, textJustBefore } from "./text-tools.ts";
+import type { DetectedSpan } from "./types.ts";
+
+/**
+ * "early", "mid" or "late" for the last digit of an age or year: 0 to 4 early, 5 and 6 mid, 7 to 9
+ * late, so 34 reads "early 30s" as the plan has it.
+ */
+function partOfDecade(lastDigit: number): "early" | "mid" | "late" {
+  return lastDigit <= 4 ? "early" : lastDigit <= 6 ? "mid" : "late";
+}
+
+/** An age in words at a rung: 1 the five-year band, 2 the decade, 3 the stage of life. */
+export function ageBand(age: number, rung: 1 | 2 | 3): string {
+  if (age < 13) {
+    const childBand = age < 5 ? "under 5" : age < 10 ? "5 to 9" : "10 to 12";
+    return rung === 1 ? childBand : rung === 2 ? "under 13" : "a child";
+  }
+  if (age < 20) {
+    const teenBand = age <= 15 ? "early teens" : "late teens";
+    return rung === 1 ? teenBand : rung === 2 ? "teens" : "a teenager";
+  }
+  const decade = Math.floor(age / 10) * 10;
+  if (rung === 1) {
+    return `${partOfDecade(age % 10)} ${decade}s`;
+  }
+  if (rung === 2) {
+    return `${decade}s`;
+  }
+  return age < 40 ? "a young adult" : age < 65 ? "middle-aged" : "an older adult";
+}
+
+/** Units that mean a number after "I'm" is not an age. */
+const NOT_AN_AGE_AFTER =
+  /^\s*(?:%|percent|dollars|euros|pounds|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|lbs?|kg|cm|mm|inches|in\b|feet|ft|miles?|km|times|x\b|k\b|th\b|st\b|nd\b|rd\b|:|\.\d|,\d|\/)/i;
+
+/** An age phrased about oneself: "I'm 34", "I am 34 years old", "I just turned 34". */
+const AGE_OF_SPEAKER_PATTERN =
+  /\b(I'?m|I am|I just turned|I turned|I'll be|I will be)\s+(\d{1,2})(\s*(?:years?|yrs?)\s*old|\s*y\.?o\.?\b)?/gi;
+
+/** "34 years old" about anyone: "my mom is 67 years old". */
+const YEARS_OLD_PATTERN = /\b(\d{1,2})\s*(?:years?|yrs?)\s*old\b/gi;
+
+/** "a 34-year-old nurse". */
+const YEAR_OLD_ADJECTIVE_PATTERN = /\b(an?\s+)?(\d{1,2})[-\s](?:years?|yrs?)[-\s]old\b/gi;
+
+/** "34F", "16 M", "(29f)". */
+const AGE_AND_SEX_PATTERN = /(?<![\w$£€.])(\d{2})\s?([FMfm])\b(?![\w'’])/g;
+
+/** An age set off by commas after an introduction: "I'm Sarah Lee, 34, a nurse". */
+const AGE_AFTER_INTRODUCTION_PATTERN =
+  /\b(?:I'?m|I am|my name is)\s+[^,.\n\d]{1,40},\s*(\d{2})(?=\s*(?:,|\.|$)|\s+(?:and|from|living|with|a|an)\b)/gi;
+
+/** "age 34", "aged 34", "Age: 34". */
+const AGE_LABEL_PATTERN = /\b(age|aged)\s*:?\s*(\d{1,2})\b/gi;
+
+/** An age as a word before a noun at a rung: "early-30s", "30-something"; "teenage"; "5-to-9-year-old". */
+function ageAdjective(age: number, rung: 1 | 2): string {
+  if (age < 13) {
+    return rung === 1 ? `${ageBand(age, 1).replace(/ /g, "-")}-year-old` : "young";
+  }
+  if (age < 20) {
+    return rung === 1 ? ageBand(age, 1).replace(/ /g, "-") : "teenage";
+  }
+  const decade = Math.floor(age / 10) * 10;
+  return rung === 1 ? ageBand(age, 1).replace(/ /g, "-") : `${decade}-something`;
+}
+
+/** The speaker's verb for a rewritten age: "I'm", "I am" or "I'll be", as written. */
+function speakerVerbFor(opener: string): string {
+  if (/^I am$/i.test(opener)) {
+    return opener;
+  }
+  if (/^I('ll| will) be$/i.test(opener)) {
+    return opener;
+  }
+  if (/^Im$/.test(opener)) {
+    return "Im";
+  }
+  return "I'm";
+}
+
+/** Words for a woman or a man just before an age, so "my mom is 67" reads "in her late 60s". */
+const WOMAN_WORDS =
+  /\b(?:she|mom|mum|mother|wife|sister|daughter|aunt|grandma|grandmother|girlfriend|niece|her|woman|girl|lady)\b/i;
+
+/** As above, for a man. */
+const MAN_WORDS =
+  /\b(?:he|dad|father|husband|brother|son|uncle|grandpa|grandfather|boyfriend|nephew|him|man|boy|guy)\b/i;
+
+/** "my", "her", "his" or "their" for an age, from the words of its clause before it. */
+function pronounForAgeOf(before: string): string {
+  const clause = before.split(/[.;!?,]/).pop() ?? before;
+  if (WOMAN_WORDS.test(clause)) return "her";
+  if (MAN_WORDS.test(clause)) return "his";
+  if (/\b(?:I|I'm|I am)\b/.test(clause)) return "my";
+  return "their";
+}
+
+/** Find the ages in a text. */
+export function detectAges(text: string): DetectedSpan[] {
+  const spans: DetectedSpan[] = [];
+  for (const match of text.matchAll(AGE_OF_SPEAKER_PATTERN)) {
+    const opener = match[1] ?? "";
+    const age = Number(match[2]);
+    const hasYearsOld = Boolean(match[3]);
+    const afterNumber = text.slice(match.index + match[0].length);
+    if (
+      !hasYearsOld &&
+      (NOT_AN_AGE_AFTER.test(afterNumber) || /^\s?[FMfm]\b/.test(afterNumber) || age < 10)
+    ) {
+      continue;
+    }
+    const verb = speakerVerbFor(opener);
+    const ladder = ([1, 2, 3] as const).map((rung) => {
+      const band = ageBand(age, rung);
+      if (rung === 3) {
+        return `${verb} ${band}`;
+      }
+      return age < 13 ? `${verb} ${band} years old` : `${verb} in my ${band}`;
+    });
+    spans.push({
+      startIndex: match.index,
+      endIndex: match.index + match[0].length,
+      category: "age",
+      kind: "generalised",
+      ladder: [match[0], ...ladder],
+    });
+  }
+  for (const match of text.matchAll(YEARS_OLD_PATTERN)) {
+    const age = Number(match[1]);
+    const before = textJustBefore(text, match.index, 16);
+    if (/\b(?:I'?m|I am|turned|be)\s*$/i.test(before) || /-$/.test(before)) {
+      continue;
+    }
+    const pronoun = pronounForAgeOf(textJustBefore(text, match.index, 40));
+    const ladder = ([1, 2, 3] as const).map((rung) => {
+      const band = ageBand(age, rung);
+      if (age < 13) {
+        return rung === 3 ? band : `${band} years old`;
+      }
+      return rung === 3 ? band : `in ${pronoun} ${band}`;
+    });
+    spans.push({
+      startIndex: match.index,
+      endIndex: match.index + match[0].length,
+      category: "age",
+      kind: "generalised",
+      ladder: [match[0], ...ladder],
+    });
+  }
+  for (const match of text.matchAll(YEAR_OLD_ADJECTIVE_PATTERN)) {
+    const writtenArticle = match[1] ?? "";
+    const age = Number(match[2]);
+    const ladder = ([1, 2] as const).map((rung) => {
+      const adjective = ageAdjective(age, rung);
+      if (writtenArticle === "") {
+        return adjective;
+      }
+      const article = indefiniteArticleFor(adjective);
+      const casedArticle = /^A/.test(writtenArticle)
+        ? article.charAt(0).toUpperCase() + article.slice(1)
+        : article;
+      return `${casedArticle} ${adjective}`;
+    });
+    spans.push({
+      startIndex: match.index,
+      endIndex: match.index + match[0].length,
+      category: "age",
+      kind: "generalised",
+      ladder: [match[0], ...ladder],
+    });
+  }
+  for (const match of text.matchAll(AGE_AND_SEX_PATTERN)) {
+    const age = Number(match[1]);
+    const sex = match[2] ?? "";
+    if (age < 13 || age > 99) {
+      continue;
+    }
+    const ladder = ([1, 2] as const).map((rung) => `${sex}, ${ageBand(age, rung)}`);
+    spans.push({
+      startIndex: match.index,
+      endIndex: match.index + match[0].length,
+      category: "age",
+      kind: "generalised",
+      ladder: [match[0], ...ladder],
+    });
+  }
+  for (const match of text.matchAll(AGE_AFTER_INTRODUCTION_PATTERN)) {
+    const written = match[1] ?? "";
+    const age = Number(written);
+    if (age < 13) {
+      continue;
+    }
+    const startIndex = match.index + match[0].length - written.length;
+    spans.push({
+      startIndex,
+      endIndex: startIndex + written.length,
+      category: "age",
+      kind: "generalised",
+      ladder: [written, ageBand(age, 1), ageBand(age, 2), ageBand(age, 3)],
+    });
+  }
+  for (const match of text.matchAll(AGE_LABEL_PATTERN)) {
+    const label = match[1] ?? "";
+    const age = Number(match[2]);
+    const ladder = ([1, 2, 3] as const).map(
+      (rung) => `${label}${/:/.test(match[0]) ? ":" : ""} ${ageBand(age, rung)}`,
+    );
+    spans.push({
+      startIndex: match.index,
+      endIndex: match.index + match[0].length,
+      category: "age",
+      kind: "generalised",
+      ladder: [match[0], ...ladder],
+    });
+  }
+  return spans;
+}
+
+/** The months' names, as written in full. */
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** A month, written in full or short. */
+const MONTH =
+  "Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?";
+
+/** The month's full name for a written month. */
+function monthNameOf(writtenMonth: string): string {
+  const lower = writtenMonth.toLowerCase().slice(0, 3);
+  return MONTH_NAMES.find((name) => name.toLowerCase().startsWith(lower)) ?? writtenMonth;
+}
+
+/** "the late 1980s" for a year at rung 1, "the 1980s" at rung 2. */
+export function yearBand(year: number, rung: 1 | 2): string {
+  const decade = Math.floor(year / 10) * 10;
+  return rung === 1 ? `the ${partOfDecade(year % 10)} ${decade}s` : `the ${decade}s`;
+}
+
+/** Words before a date that make it a birth date. */
+const BIRTH_CONTEXT =
+  /\b(?:born|birthday|birth date|date of birth|DOB|d\.o\.b\.?)\s*(?:is|was|:)?\s*$/i;
+
+/** "March 14, 1987", "Mar 14th 1987". */
+const MONTH_DAY_YEAR_PATTERN = new RegExp(
+  `\\b(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b`,
+  "g",
+);
+
+/** "14 March 1987", "14th of March, 1987". */
+const DAY_MONTH_YEAR_PATTERN = new RegExp(
+  `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH})\\.?,?\\s+(\\d{4})\\b`,
+  "g",
+);
+
+/** "1987-03-14". */
+const ISO_DATE_PATTERN = /\b((?:19|20)\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g;
+
+/** "03/14/1987", "14.03.1987". */
+const NUMERIC_DATE_PATTERN = /\b(\d{1,2})[/.](\d{1,2})[/.]((?:19|20)\d\d)\b/g;
+
+/** "March 14th" with no year, after "born on" or "birthday is". */
+const MONTH_DAY_PATTERN = new RegExp(
+  `\\b(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?!,?\\s+\\d{4})`,
+  "g",
+);
+
+/** Build the span of a full date, its ladder depending on whether it is a birth date. */
+function fullDateSpan(
+  text: string,
+  dateStartIndex: number,
+  writtenDate: string,
+  monthName: string | null,
+  year: number,
+): DetectedSpan {
+  const onBefore = /\b[Oo]n\s+(?:the\s+)?$/.exec(textJustBefore(text, dateStartIndex, 8));
+  const startIndex = dateStartIndex - (onBefore?.[0].length ?? 0);
+  const isBirthDate = BIRTH_CONTEXT.test(textJustBefore(text, startIndex, 30));
+  const monthAndYear = monthName ? `${monthName} ${year}` : String(year);
+  const bands = isBirthDate
+    ? [yearBand(year, 1), yearBand(year, 2)]
+    : [monthAndYear, yearBand(year, 1), yearBand(year, 2)];
+  const preposition = onBefore ? (onBefore[0].startsWith("O") ? "In " : "in ") : "";
+  const endIndex = dateStartIndex + writtenDate.length;
+  return {
+    startIndex,
+    endIndex,
+    category: "date",
+    kind: "generalised",
+    ladder: [text.slice(startIndex, endIndex), ...bands.map((band) => `${preposition}${band}`)],
+  };
+}
+
+/** Words just before a year that make it a fact about the person: "graduating in 2028". */
+const YEAR_CONTEXT =
+  /\b(?:graduat\w*|grad|class of|born|since|married|moved|started|starting|joined|finished|left|retir\w*|divorced|diagnosed|enrolled|expected|matriculat\w*|leaving|relocated|emigrated|immigrated|hired)\s+(?:(?:here|there|school|college|university|work|home)\s+)?(?:in|on|around|of|back in)?\s*$/i;
+
+/** A year from 1920 to 2049. */
+const YEAR_PATTERN = /\b(19[2-9]\d|20[0-4]\d)\b/g;
+
+/** Find the dates and the telling years in a text. */
+export function detectDates(text: string): DetectedSpan[] {
+  const spans: DetectedSpan[] = [];
+  for (const match of text.matchAll(MONTH_DAY_YEAR_PATTERN)) {
+    spans.push(
+      fullDateSpan(text, match.index, match[0], monthNameOf(match[1] ?? ""), Number(match[3])),
+    );
+  }
+  for (const match of text.matchAll(DAY_MONTH_YEAR_PATTERN)) {
+    spans.push(
+      fullDateSpan(text, match.index, match[0], monthNameOf(match[2] ?? ""), Number(match[3])),
+    );
+  }
+  for (const match of text.matchAll(ISO_DATE_PATTERN)) {
+    spans.push(
+      fullDateSpan(
+        text,
+        match.index,
+        match[0],
+        MONTH_NAMES[Number(match[2]) - 1] ?? null,
+        Number(match[1]),
+      ),
+    );
+  }
+  for (const match of text.matchAll(NUMERIC_DATE_PATTERN)) {
+    const first = Number(match[1]);
+    const second = Number(match[2]);
+    const monthNumber =
+      first > 12 && second <= 12 ? second : second > 12 && first <= 12 ? first : null;
+    const monthName = monthNumber ? (MONTH_NAMES[monthNumber - 1] ?? null) : null;
+    if (first > 31 || second > 31 || (first > 12 && second > 12)) {
+      continue;
+    }
+    spans.push(fullDateSpan(text, match.index, match[0], monthName, Number(match[3])));
+  }
+  for (const match of text.matchAll(MONTH_DAY_PATTERN)) {
+    if (
+      !BIRTH_CONTEXT.test(
+        textJustBefore(text, match.index, 30).replace(/\s+on\s+(?:the\s+)?$/i, " "),
+      )
+    ) {
+      continue;
+    }
+    const monthName = monthNameOf(match[1] ?? "");
+    spans.push({
+      startIndex: match.index,
+      endIndex: match.index + match[0].length,
+      category: "date",
+      kind: "generalised",
+      ladder: [match[0], monthName, "the year"],
+    });
+  }
+  for (const match of text.matchAll(YEAR_PATTERN)) {
+    if (!YEAR_CONTEXT.test(textJustBefore(text, match.index, 40))) {
+      continue;
+    }
+    if (/^\s*[-/.]\d/.test(textJustAfter(text, match.index + 4, 3))) {
+      continue;
+    }
+    const year = Number(match[1]);
+    spans.push({
+      startIndex: match.index,
+      endIndex: match.index + 4,
+      category: "year",
+      kind: "generalised",
+      ladder: [match[0], yearBand(year, 1), yearBand(year, 2)],
+    });
+  }
+  return spans;
+}
