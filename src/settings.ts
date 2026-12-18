@@ -1,8 +1,10 @@
 /**
  * Stand-In's settings, kept in `chrome.storage.local`: what a paste does on each chat site, which
- * kinds of detail are changed, whether typing is checked too, and whether replies show the real
- * details again.
+ * kinds of detail are changed, the person's own words to always hide, whether typing is checked
+ * too, and whether replies show the real details again. Local storage, never sync: the list of
+ * words stays on this device.
  */
+import { type CustomTerm, customTermsFrom } from "./core/custom-terms.ts";
 import { DETAIL_GROUPS, type DetailGroup } from "./core/types.ts";
 
 /** What a paste into a chat does. */
@@ -26,6 +28,8 @@ export interface Settings {
    * are typed, and a message that still holds some is held when it is sent, for the panel.
    */
   readonly checkWhileTyping: boolean;
+  /** The person's own words to always hide, kept on this device only. */
+  readonly customTerms: readonly CustomTerm[];
 }
 
 /** The key the settings are stored under. */
@@ -42,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   groupsTurnedOff: [],
   showRealDetailsInReplies: false,
   checkWhileTyping: true,
+  customTerms: [],
 };
 
 /** Whether a value is a paste mode. */
@@ -75,6 +80,7 @@ export function settingsFrom(stored: unknown): Settings {
     ),
     showRealDetailsInReplies: record.showRealDetailsInReplies === true,
     checkWhileTyping: record.checkWhileTyping !== false,
+    customTerms: customTermsFrom(record.customTerms),
   };
 }
 

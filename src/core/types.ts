@@ -5,6 +5,7 @@
 
 /** What kind of detail a span is. */
 export type DetailCategory =
+  | "custom"
   | "name"
   | "email"
   | "phone"
@@ -76,6 +77,7 @@ export interface Change {
 
 /** The groups of detail a person can turn off in the settings. */
 export type DetailGroup =
+  | "custom"
   | "names"
   | "contacts"
   | "identifiers"
@@ -88,6 +90,7 @@ export type DetailGroup =
 
 /** Every group, in the order the settings page lists them. */
 export const DETAIL_GROUPS: readonly DetailGroup[] = [
+  "custom",
   "names",
   "contacts",
   "identifiers",
@@ -101,6 +104,7 @@ export const DETAIL_GROUPS: readonly DetailGroup[] = [
 
 /** The group each category belongs to. */
 export const GROUP_OF_CATEGORY: Readonly<Record<DetailCategory, DetailGroup>> = {
+  custom: "custom",
   name: "names",
   email: "contacts",
   phone: "contacts",

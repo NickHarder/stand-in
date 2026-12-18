@@ -8,6 +8,8 @@
  * Sending again after the panel goes through the chat's own way: a click on the button that was
  * pressed, or an Enter on the box, which Stand-In lets through once.
  */
+
+import type { CustomTerm } from "../core/custom-terms.ts";
 import { anyChangeMade } from "../core/rewrite.ts";
 import type { Change } from "../core/types.ts";
 import {
@@ -29,6 +31,8 @@ export interface TypingCheckNeeds {
   readonly changesIn: (text: string, purpose: "marks" | "send") => Change[];
   /** The panel, made if it is not yet. */
   readonly panel: () => PreviewPanel;
+  /** Put a word on the person's private list. */
+  readonly addToPrivateList: (term: CustomTerm) => Promise<void>;
 }
 
 /** What the content script can ask of the typing check. */
@@ -185,6 +189,10 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
         target.focus({ preventScroll: true });
         drawMarksSoon();
       },
+      onAlwaysHide: async (term) => {
+        await needs.addToPrivateList(term);
+        return changesToMake(text, "send");
+      },
     });
   };
 
@@ -209,6 +217,10 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
       onCancel: () => {
         target.focus({ preventScroll: true });
         drawMarksSoon();
+      },
+      onAlwaysHide: async (term) => {
+        await needs.addToPrivateList(term);
+        return changesToMake(text, "send");
       },
     });
     return true;

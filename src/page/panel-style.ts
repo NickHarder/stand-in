@@ -84,4 +84,13 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   background: var(--ground); border: 1px solid var(--hairline); border-radius: 999px;
   padding: 4px 9px 4px 6px; box-shadow: 0 2px 10px rgba(20, 26, 40, 0.18);
 }
+.always { justify-self: start; border: 0; background: none; color: var(--accent); font-weight: 600; padding: 0; }
+.term-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.term-form input, .term-form select {
+  font: inherit; min-width: 0; padding: 3px 6px; border: 1px solid var(--hairline); border-radius: 6px;
+  background: var(--card); color: var(--ink);
+}
+.term-form input { flex: 1 1 140px; }
+.term-form .small { padding: 3px 10px; }
+.term-form .link { border: 0; background: none; color: var(--muted); padding: 2px 4px; }
 `;
