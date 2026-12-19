@@ -16,6 +16,10 @@
     --accent: #c9a3e6;
   }
 }
+/* The ground fills the whole tab, not only the height of the text. */
+html {
+  background: var(--ground);
+}
 body {
   font:
     16px / 1.6 system-ui,

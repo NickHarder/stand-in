@@ -116,20 +116,22 @@
       <img src="icons/icon-32.png" alt="" width="20" height="20" />
       <h1>Stand-In</h1>
     </header>
-    <section id="on-a-chat" hidden>
-      <div class="site-row">
-        <span id="site-label">On this chat</span>
-        <fieldset class="modes" aria-labelledby="site-label">
-          <button type="button" aria-pressed="false" data-mode="off">Off</button>
-          <button type="button" aria-pressed="false" data-mode="preview">Preview</button>
-          <button type="button" aria-pressed="false" data-mode="auto">Auto</button>
-        </fieldset>
-      </div>
-      <p id="hint" role="status"></p>
-    </section>
-    <section id="not-a-chat" hidden>
-      <p>Open ChatGPT, Claude, Gemini, Copilot or Perplexity, then paste into the chat.</p>
-    </section>
+    <main>
+      <section id="on-a-chat" hidden>
+        <div class="site-row">
+          <span id="site-label">On this chat</span>
+          <fieldset class="modes" aria-labelledby="site-label">
+            <button type="button" aria-pressed="false" data-mode="off">Off</button>
+            <button type="button" aria-pressed="false" data-mode="preview">Preview</button>
+            <button type="button" aria-pressed="false" data-mode="auto">Auto</button>
+          </fieldset>
+        </div>
+        <p id="hint" role="status"></p>
+      </section>
+      <section id="not-a-chat" hidden>
+        <p>Open ChatGPT, Claude, Gemini, Copilot or Perplexity, then paste into the chat.</p>
+      </section>
+    </main>
     <footer>
       <a href="options.html" target="_blank" rel="noopener">Settings</a>
       <a href="welcome.html" target="_blank" rel="noopener">How it works</a>
