@@ -36,6 +36,7 @@ import {
   type Filming,
   familyStageCss,
   film,
+  flownIn,
   type PointerStop,
   pointerPath,
   pointerPresses,
@@ -429,13 +430,13 @@ function animationsOf(cut: Cut): StageAnimation[] {
         });
       }
       animations.push(
-        ...subtractAnimations(
-          "swap-stroke",
-          subtractAt,
-          Array.from({ length: ringCount }, (_unused, ringIndex) => `#swap-ring-${ringIndex}`),
-        ),
+        ...subtractAnimations("swap-stroke", subtractAt, [
+          ...Array.from({ length: ringCount }, (_unused, ringIndex) => `#swap-ring-${ringIndex}`),
+          "#swap-box",
+        ]),
       );
-      animations.push(shownBetween("#swap-box-after", at(SWAP_MOMENTS.after), endSeconds + 1, 0.3));
+      // The message with your details is cut in two and falls; the one with stand-ins flies in.
+      animations.push(flownIn("#swap-box-after", at(SWAP_MOMENTS.after)));
       animations.push(slammedIn("#swap-caption", at(SWAP_MOMENTS.caption)));
       animations.push(poppedIn("#swap-sub", at(SWAP_MOMENTS.sub)));
     }
