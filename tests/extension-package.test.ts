@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { CHAT_TRACKER_RULESET_ID } from "../src/core/chat-trackers.ts";
 import { DEFAULT_SETTINGS, modeForSite, settingsFrom, withSiteMode } from "../src/settings.ts";
 import { CHAT_SITES, chatSiteOf } from "../src/sites.ts";
 
@@ -19,17 +20,38 @@ const manifest = JSON.parse(readFileSync(join(SOURCE_FOLDER, "manifest.json"), "
   description: string;
   permissions: string[];
   host_permissions?: string[];
-  content_scripts: Array<{ matches: string[] }>;
+  content_scripts: Array<{ matches: string[]; js: string[]; world?: string; run_at: string }>;
+  declarative_net_request: {
+    rule_resources: Array<{ id: string; path: string; enabled: boolean }>;
+  };
 };
 
 describe("the manifest", () => {
-  it("runs on exactly the chat sites the code knows", () => {
-    const matches = manifest.content_scripts.flatMap((script) => script.matches);
-    expect(matches).toEqual(CHAT_SITES.map((site) => `https://${site.host}/*`));
+  it("runs its scripts on exactly the chat sites the code knows", () => {
+    for (const script of manifest.content_scripts) {
+      expect(script.matches).toEqual(CHAT_SITES.map((site) => `https://${site.host}/*`));
+    }
   });
 
-  it("asks for storage and the right-click menu alone, and no host beyond the chat sites", () => {
-    expect(manifest.permissions).toEqual(["storage", "contextMenus"]);
+  it("guards the title from the page's own world, before the page's scripts run", () => {
+    const guard = manifest.content_scripts.find((script) => script.js.includes("title-guard.js"));
+    expect(guard?.world).toBe("MAIN");
+    expect(guard?.run_at).toBe("document_start");
+  });
+
+  it("carries the tracker rules, on from install", () => {
+    expect(manifest.declarative_net_request.rule_resources).toEqual([
+      { id: CHAT_TRACKER_RULESET_ID, enabled: true, path: "tracker-rules.json" },
+    ]);
+  });
+
+  it("asks for storage, the right-click menu, blocking and the open tab alone, and no host beyond the chat sites", () => {
+    expect(manifest.permissions).toEqual([
+      "storage",
+      "contextMenus",
+      "declarativeNetRequest",
+      "activeTab",
+    ]);
     expect(manifest.host_permissions).toBeUndefined();
   });
 
@@ -68,6 +90,15 @@ describe("the settings", () => {
     expect(DEFAULT_SETTINGS.checkWhileTyping).toBe(true);
     expect(settingsFrom({ checkWhileTyping: false }).checkWhileTyping).toBe(false);
     expect(settingsFrom({ checkWhileTyping: "no" }).checkWhileTyping).toBe(true);
+  });
+
+  it("keep chats from trackers from install, until the person turns either part off", () => {
+    expect(DEFAULT_SETTINGS.plainTabTitles).toBe(true);
+    expect(DEFAULT_SETTINGS.blockChatTrackers).toBe(true);
+    const turnedOff = settingsFrom({ plainTabTitles: false, blockChatTrackers: false });
+    expect(turnedOff.plainTabTitles).toBe(false);
+    expect(turnedOff.blockChatTrackers).toBe(false);
+    expect(settingsFrom({ plainTabTitles: "no" }).plainTabTitles).toBe(true);
   });
 
   it("let one site have its own mode", () => {

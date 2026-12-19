@@ -1,7 +1,8 @@
 /**
  * The toolbar popup: on a chat site, the paste mode for that site, one line on what it does, and
- * the family's links; elsewhere, one line on where Stand-In works.
+ * how many trackers were blocked on the tab lately, and the family's links; elsewhere, one line on where Stand-In works.
  */
+import { trackerLine } from "./core/chat-trackers.ts";
 import {
   loadSettings,
   modeForSite,
@@ -17,6 +18,19 @@ const MODE_HINTS: Readonly<Record<PasteMode, string>> = {
   preview: "Paste as usual. You check the changes first.",
   auto: "Pastes go in changed. Undo is one click.",
 };
+
+/**
+ * Say how many trackers were blocked on a tab. Chrome keeps the rules it matched for a few
+ * minutes, and shows them for the tab whose toolbar button opened this popup.
+ */
+async function drawTrackers(tabId: number, isBlocking: boolean): Promise<void> {
+  const line = document.getElementById("trackers");
+  if (!line) return;
+  const matched = isBlocking
+    ? await chrome.declarativeNetRequest.getMatchedRules({ tabId })
+    : { rulesMatchedInfo: [] };
+  line.textContent = trackerLine(isBlocking, matched.rulesMatchedInfo.length);
+}
 
 /** Draw the mode buttons and the hint for a mode. */
 function drawMode(mode: PasteMode): void {
@@ -42,6 +56,11 @@ async function main(): Promise<void> {
   if (label) label.textContent = `On ${site.name}`;
   const settings = await loadSettings();
   drawMode(modeForSite(settings, site.host));
+  if (activeTab?.id !== undefined) {
+    drawTrackers(activeTab.id, settings.blockChatTrackers).catch((error: unknown) =>
+      console.error("Stand-In could not count the trackers blocked:", error),
+    );
+  }
   for (const button of document.querySelectorAll<HTMLButtonElement>(".modes button")) {
     button.addEventListener("click", async () => {
       const mode = button.dataset.mode as PasteMode;
