@@ -1,5 +1,5 @@
 /**
- * The extension family's store frames, the same file in Plot Armor, Plainlink and No Sale: the HTML
+ * The extension family's store frames, the same file in Plot Armor, Plainlink, No Sale and Stand-In: the HTML
  * of a 1280x800 screenshot, the 440x280 small promo tile and the 1400x560 marquee tile, laid out
  * once so the three listings match (the brand guide's "Store listing assets"). Each repository's
  * image script captures its own pictures and hands them to these frames; only the name, the icon,
@@ -21,6 +21,18 @@ export const familyColors = {
 
 /** The line every listing of the family closes on. */
 export const familyClosingLine = "Nothing leaves your browser.";
+
+/** The maker's name, which the family's extensions carry as their endorser. */
+export const familyName = "Nick Harder";
+
+/** The endorser line on the marquee tile, the end cards and the website. */
+export const familyEndorser = `An extension by ${familyName}`;
+
+/** The family's own line, under the endorser on end cards and on the website. */
+export const familyLine = "The web, minus the catch.";
+
+/** The call to action every end card closes on. */
+export const familyCallToAction = "Add to Chrome. It’s free.";
 
 /** The store's sizes, in pixels. */
 export const screenshotSizeInPixels = { width: 1280, height: 800 } as const;
@@ -69,6 +81,34 @@ export function cardPicture(
 ): string {
   return `<img class="card" alt="" src="${pictureDataUrl}"
     style="max-width:${maximumWidthInPixels}px;max-height:${maximumHeightInPixels}px">`;
+}
+
+/** The part of a picture to show, in the picture's CSS pixels (half its device pixels). */
+export interface PictureCrop {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Part of a picture, enlarged, on a card: the brand guide asks that the thing a screenshot is about
+ * fill most of the frame, so a price, a link or a name reads at the store's half size.
+ *
+ * @param pictureDataUrl - A PNG taken at twice its CSS pixels.
+ * @param pictureWidthInPixels - The picture's width in CSS pixels.
+ * @param crop - The part to show, in CSS pixels.
+ * @param scale - How much to enlarge it.
+ */
+export function croppedPicture(
+  pictureDataUrl: string,
+  pictureWidthInPixels: number,
+  crop: PictureCrop,
+  scale: number,
+): string {
+  return `<div class="card" style="position:relative;overflow:hidden;width:${crop.width * scale}px;
+    height:${crop.height * scale}px"><img alt="" src="${pictureDataUrl}" style="position:absolute;
+    left:${-crop.x * scale}px;top:${-crop.y * scale}px;width:${pictureWidthInPixels * scale}px"></div>`;
 }
 
 /**
@@ -120,21 +160,34 @@ export function screenshotPage(
 }
 
 /**
- * The 440x280 small promo tile: the icon on the left and the name on the right, nothing else, so
- * it reads at half size (Chrome's image rules).
+ * The icon on a cream rounded square, so it stands out on the deep accent of the tiles.
+ *
+ * @param member - The extension.
+ * @param sizeInPixels - The square's side.
+ */
+function iconOnCream(member: FamilyMember, sizeInPixels: number): string {
+  return `<div style="flex:none;width:${sizeInPixels}px;height:${sizeInPixels}px;border-radius:${sizeInPixels * 0.26}px;
+    background:${familyColors.cream};display:grid;place-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25)">
+    <img alt="" src="${member.iconDataUrl}" style="width:${sizeInPixels * 1.08}px;height:${sizeInPixels * 1.08}px"></div>`;
+}
+
+/**
+ * The 440x280 small promo tile: full bleed in the extension's deep accent, the icon on a cream
+ * square and the name in white, nothing else. Chrome asks for saturated colour, little white or
+ * light grey, and almost no text on tiles, so they read at half size and side by side.
  */
 export function smallTilePage(fontFaceCss: string, member: FamilyMember): string {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><style>
   ${baseStyle(fontFaceCss, smallTileSizeInPixels.width, smallTileSizeInPixels.height)}
-  body{display:flex;align-items:center;justify-content:center;gap:12px}
-  img{width:136px;height:136px;margin-left:-16px}
+  body{background:${member.deepAccent};color:#fff;display:flex;align-items:center;justify-content:center;gap:22px}
   h1{margin:0;font-size:46px;font-weight:800;letter-spacing:-1px}
-  </style><img alt="" src="${member.iconDataUrl}"><h1>${member.name}</h1></html>`;
+  </style>${iconOnCream(member, 112)}<h1>${member.name}</h1></html>`;
 }
 
 /**
- * The 1400x560 marquee tile: the icon and the name on the left, one picture of the product on the
- * right, on a white card.
+ * The 1400x560 marquee tile: full bleed in the deep accent, the icon, the name and the family's
+ * endorser line on the left, and one picture on the right: the product, or the extension's
+ * signature image (No Sale's struck price falling away).
  */
 export function marqueeTilePage(
   fontFaceCss: string,
@@ -143,11 +196,12 @@ export function marqueeTilePage(
 ): string {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><style>
   ${baseStyle(fontFaceCss, marqueeTileSizeInPixels.width, marqueeTileSizeInPixels.height)}
-  body{display:flex;align-items:center;padding:0 80px 0 96px;gap:64px}
+  body{background:${member.deepAccent};color:#fff;display:flex;align-items:center;padding:0 80px 0 96px;gap:64px}
   .brand{flex:0 0 440px}
-  .brand img{display:block;width:176px;height:176px;margin:0 0 8px -22px}
-  h1{margin:0;font-size:76px;font-weight:800;letter-spacing:-2px;line-height:1.05}
+  h1{margin:28px 0 0;font-size:76px;font-weight:800;letter-spacing:-2px;line-height:1.05}
+  .endorser{margin:14px 0 0;font-size:22px;font-weight:600;color:rgba(255,255,255,.72)}
   .picture{flex:1;display:flex;align-items:center;justify-content:center}
-  </style><div class="brand"><img alt="" src="${member.iconDataUrl}"><h1>${member.name}</h1></div>
+  </style><div class="brand">${iconOnCream(member, 150)}<h1>${member.name}</h1>
+  <p class="endorser">${familyEndorser}</p></div>
   <div class="picture">${pictureHtml}</div></html>`;
 }
