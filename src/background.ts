@@ -1,12 +1,14 @@
 /**
  * The service worker: it opens the welcome page on a first install, keeps the toolbar icon
  * honest about the tab it is on (an "off" badge on a chat site where pastes go through untouched),
- * and runs the right-click menu that puts a selected word on the private list.
+ * runs the right-click menu that puts a selected word on the private list, and turns the blocking
+ * of session recorders and ad pixels on chat sites on or off to match the settings.
  *
  * It reads the settings and the active tab's address, writes the private list on this device,
  * and sends nothing anywhere.
  */
 import { ALWAYS_HIDE_MENU_ITEMS, listWithSelection } from "./core/always-hide-menu.ts";
+import { CHAT_TRACKER_RULESET_ID } from "./core/chat-trackers.ts";
 import { loadSettings, modeForSite, SETTINGS_KEY, saveSettings } from "./settings.ts";
 import { chatSiteOf } from "./sites.ts";
 
@@ -48,6 +50,21 @@ function noteFailure(error: unknown): void {
   console.error("Stand-In could not draw its toolbar badge:", error);
 }
 
+/** Turn the tracker rules on or off to match the settings. */
+async function followTrackerSetting(): Promise<void> {
+  const settings = await loadSettings();
+  await chrome.declarativeNetRequest.updateEnabledRulesets(
+    settings.blockChatTrackers
+      ? { enableRulesetIds: [CHAT_TRACKER_RULESET_ID] }
+      : { disableRulesetIds: [CHAT_TRACKER_RULESET_ID] },
+  );
+}
+
+/** Log a failure to follow the tracker setting. */
+function noteRulesFailure(error: unknown): void {
+  console.error("Stand-In could not turn its tracker blocking on or off:", error);
+}
+
 /** Make the right-click menu afresh. */
 async function makeMenu(): Promise<void> {
   await chrome.contextMenus.removeAll();
@@ -83,6 +100,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 
 chrome.runtime.onInstalled.addListener((details) => {
   drawEveryBadge().catch(noteFailure);
+  followTrackerSetting().catch(noteRulesFailure);
   makeMenu().catch((error: unknown) =>
     console.error("Stand-In could not make its right-click menu:", error),
   );
@@ -100,5 +118,6 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "local" && changes[SETTINGS_KEY]) {
     drawEveryBadge().catch(noteFailure);
+    followTrackerSetting().catch(noteRulesFailure);
   }
 });
