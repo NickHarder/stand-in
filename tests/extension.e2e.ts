@@ -58,10 +58,25 @@ const PLAIN_CHAT_PAGE = `<!doctype html><html><body>
   });
 </script></body></html>`;
 
+/** A chat page that names the chat in its title, twice, and loads a recorder and a pixel. */
+const TRACKED_CHAT_PAGE = `<!doctype html><html><head><title>Gemini</title></head><body>
+<script>
+  document.title = "Help with my son's ADHD";
+  window.titleTheScriptsRead = document.title;
+  setTimeout(() => {
+    document.querySelector("title").textContent = "Second chat: my visa";
+  }, 50);
+</script>
+<script src="https://www.clarity.ms/tag/abc123"></script>
+<img src="https://www.facebook.com/tr?id=1&ev=PageView" alt="" />
+<img src="https://cdn.example.org/picture.png" alt="" />
+</body></html>`;
+
 /** The pages served, by address. */
 const PAGES: Readonly<Record<string, string>> = {
   "https://chatgpt.com/": RICH_CHAT_PAGE,
   "https://claude.ai/": PLAIN_CHAT_PAGE,
+  "https://gemini.google.com/": TRACKED_CHAT_PAGE,
 };
 
 /** A paste with a name, an age, a school, a year and an email in it. */
@@ -368,5 +383,42 @@ describe("the right-click menu", () => {
         }, ids),
       )
       .toBe(true);
+  });
+});
+
+describe("trackers on chat sites", () => {
+  it("keeps the chat out of the tab title, and gives it back when the setting is off", async () => {
+    const page = await context.newPage();
+    await page.goto("https://gemini.google.com/");
+    await page.waitForTimeout(200);
+    expect(await page.title()).toBe("Gemini");
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { titleTheScriptsRead: string }).titleTheScriptsRead,
+      ),
+    ).toBe("Gemini");
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${extensionId}/options.html`);
+    await options.uncheck("#plain-tab-titles");
+    await options.getByText("Saved.").waitFor();
+    await expect.poll(() => page.title()).toBe("Second chat: my visa");
+    await options.check("#plain-tab-titles");
+    await expect.poll(() => page.title()).toBe("Gemini");
+    await options.close();
+    await page.close();
+  });
+
+  it("blocks session recorders and ad pixels on chat sites, and nothing else", async () => {
+    const page = await context.newPage();
+    const failures: Record<string, string> = {};
+    page.on("requestfailed", (request) => {
+      failures[new URL(request.url()).host] = request.failure()?.errorText ?? "";
+    });
+    await page.goto("https://gemini.google.com/");
+    await expect.poll(() => Object.keys(failures).length).toBe(3);
+    expect(failures["www.clarity.ms"]).toBe("net::ERR_BLOCKED_BY_CLIENT");
+    expect(failures["www.facebook.com"]).toBe("net::ERR_BLOCKED_BY_CLIENT");
+    expect(failures["cdn.example.org"]).not.toBe("net::ERR_BLOCKED_BY_CLIENT");
+    await page.close();
   });
 });

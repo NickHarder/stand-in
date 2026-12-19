@@ -18,6 +18,7 @@
 import { type CustomTerm, withCustomTerm } from "./core/custom-terms.ts";
 import { anyChangeMade, applyChanges, findChanges, isAlreadyAStandIn } from "./core/rewrite.ts";
 import { StandInVault } from "./core/stand-ins.ts";
+import { TITLE_GUARD_EVENT, type TitleGuardSignal } from "./core/title-guard-signal.ts";
 import type { Change } from "./core/types.ts";
 import {
   type Composer,
@@ -223,6 +224,12 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 }
 
+/** Tell the title guard in the page whether to keep the tab's title plain, to match the setting. */
+function followTitleSetting(): void {
+  const signal: TitleGuardSignal = settings.plainTabTitles ? "on" : "off";
+  document.dispatchEvent(new CustomEvent(TITLE_GUARD_EVENT, { detail: signal }));
+}
+
 /** Start or stop restoring the originals in replies, to match the setting. */
 function followRepliesSetting(): void {
   if (settings.showRealDetailsInReplies && !stopWatchingReplies && document.body) {
@@ -240,6 +247,7 @@ chrome.storage.local
   .get(SETTINGS_KEY)
   .then((stored) => {
     settings = settingsFrom(stored[SETTINGS_KEY]);
+    followTitleSetting();
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", followRepliesSetting, { once: true });
     } else {
@@ -252,6 +260,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   const changed = changes[SETTINGS_KEY];
   if (areaName === "local" && changed) {
     settings = settingsFrom(changed.newValue);
+    followTitleSetting();
     followRepliesSetting();
     typingCheck.refresh();
   }

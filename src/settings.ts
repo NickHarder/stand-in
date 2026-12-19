@@ -1,7 +1,7 @@
 /**
  * Stand-In's settings, kept in `chrome.storage.local`: what a paste does on each chat site, which
  * kinds of detail are changed, the person's own words to always hide, whether typing is checked
- * too, and whether replies show the real details again. Local storage, never sync: the list of
+ * too, whether replies show the real details again, and how chats are kept from trackers. Local storage, never sync: the list of
  * words stays on this device.
  */
 import { type CustomTerm, customTermsFrom } from "./core/custom-terms.ts";
@@ -30,6 +30,10 @@ export interface Settings {
   readonly checkWhileTyping: boolean;
   /** The person's own words to always hide, kept on this device only. */
   readonly customTerms: readonly CustomTerm[];
+  /** Whether a chat's tab shows only the site's name, so scripts reading the title learn nothing. */
+  readonly plainTabTitles: boolean;
+  /** Whether session recorders and ad pixels are blocked on chat sites. */
+  readonly blockChatTrackers: boolean;
 }
 
 /** The key the settings are stored under. */
@@ -37,7 +41,7 @@ export const SETTINGS_KEY = "settings";
 
 /**
  * The settings of a new install: Preview everywhere, every group on, replies left as they are,
- * typing checked. Installing is the opt-in the plan asks for; Preview shows every change before it
+ * typing checked, chats kept from trackers. Installing is the opt-in the plan asks for; Preview shows every change before it
  * goes in, and the check on send shows them before a typed message goes.
  */
 export const DEFAULT_SETTINGS: Settings = {
@@ -47,6 +51,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showRealDetailsInReplies: false,
   checkWhileTyping: true,
   customTerms: [],
+  plainTabTitles: true,
+  blockChatTrackers: true,
 };
 
 /** Whether a value is a paste mode. */
@@ -81,6 +87,8 @@ export function settingsFrom(stored: unknown): Settings {
     showRealDetailsInReplies: record.showRealDetailsInReplies === true,
     checkWhileTyping: record.checkWhileTyping !== false,
     customTerms: customTermsFrom(record.customTerms),
+    plainTabTitles: record.plainTabTitles !== false,
+    blockChatTrackers: record.blockChatTrackers !== false,
   };
 }
 

@@ -183,6 +183,14 @@ async function main(): Promise<void> {
       await save({ ...latest, checkWhileTyping: typing.checked });
     });
   }
+  wireCheckbox("plain-tab-titles", settings.plainTabTitles, (checked, latest) => ({
+    ...latest,
+    plainTabTitles: checked,
+  }));
+  wireCheckbox("block-chat-trackers", settings.blockChatTrackers, (checked, latest) => ({
+    ...latest,
+    blockChatTrackers: checked,
+  }));
   const replies = document.getElementById("show-real-details") as HTMLInputElement | null;
   if (replies) {
     replies.checked = settings.showRealDetailsInReplies;
@@ -191,6 +199,21 @@ async function main(): Promise<void> {
       await save({ ...latest, showRealDetailsInReplies: replies.checked });
     });
   }
+}
+
+/** Show one setting's checkbox, and save the setting when it changes. */
+function wireCheckbox(
+  checkboxId: string,
+  isChecked: boolean,
+  withChange: (checked: boolean, latest: Settings) => Settings,
+): void {
+  const checkbox = document.getElementById(checkboxId) as HTMLInputElement | null;
+  if (!checkbox) return;
+  checkbox.checked = isChecked;
+  checkbox.addEventListener("change", async () => {
+    const latest = await loadSettings();
+    await save(withChange(checkbox.checked, latest));
+  });
 }
 
 main().catch((error: unknown) => console.error("Stand-In's settings page could not start:", error));

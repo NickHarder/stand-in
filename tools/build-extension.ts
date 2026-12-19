@@ -2,18 +2,21 @@
  * Build the extension into `dist/`, the folder Chrome loads unpacked and the end-to-end test runs:
  *
  * - `manifest.json`, copied from `src/`;
- * - `content-script.js`, `background.js`, `popup.js`, `options.js` and `welcome.js`, each bundled
+ * - `content-script.js`, `title-guard.js`, `background.js`, `popup.js`, `options.js` and `welcome.js`, each bundled
  *   into one classic script (a content script declared in the manifest cannot import);
  * - the pages (`popup.html`, `options.html`, `welcome.html`, `privacy.html`) and their
  *   `page-style.css`, copied;
+ * - `tracker-rules.json`, Chrome's blocking rules, written from `src/core/chat-trackers.ts`;
  * - `icons/`, the PNGs the manifest names (`tools/make-icons.ts` draws them).
  *
  * Run: `node tools/build-extension.ts` (or `npm run build`).
  */
-import { copyFileSync, cpSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { rolldown } from "rolldown";
+
+import { CHAT_TRACKER_RULES } from "../src/core/chat-trackers.ts";
 
 /** The repository's root, one folder above this tool. */
 const REPOSITORY_ROOT = join(import.meta.dirname, "..");
@@ -25,7 +28,14 @@ const SOURCE_FOLDER = join(REPOSITORY_ROOT, "src");
 export const BUILT_EXTENSION_FOLDER = join(REPOSITORY_ROOT, "dist");
 
 /** The scripts to bundle, by entry. */
-const SCRIPT_ENTRIES = ["content-script", "background", "popup", "options", "welcome"] as const;
+const SCRIPT_ENTRIES = [
+  "content-script",
+  "title-guard",
+  "background",
+  "popup",
+  "options",
+  "welcome",
+] as const;
 
 /** The files copied as they are. */
 const COPIED_FILES = [
@@ -61,6 +71,10 @@ async function main(): Promise<void> {
   for (const entryName of SCRIPT_ENTRIES) {
     await bundleScript(entryName);
   }
+  writeFileSync(
+    join(BUILT_EXTENSION_FOLDER, "tracker-rules.json"),
+    `${JSON.stringify(CHAT_TRACKER_RULES, null, 2)}\n`,
+  );
   cpSync(join(SOURCE_FOLDER, "icons"), join(BUILT_EXTENSION_FOLDER, "icons"), {
     recursive: true,
     filter: (sourcePath) => !sourcePath.endsWith(".svg"),

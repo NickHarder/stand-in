@@ -274,8 +274,13 @@ async function popupOnTheChat(context: BrowserContext, extensionId: string): Pro
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   // Opened as a tab, the popup is its own active tab: tell it the chat is, and draw it again.
   await popup.evaluate(async (chatAddress) => {
-    const tabs = chrome.tabs as unknown as { query: () => Promise<{ url: string }[]> };
-    tabs.query = async () => [{ url: chatAddress }];
+    const tabs = chrome.tabs as unknown as { query: () => Promise<{ id: number; url: string }[]> };
+    tabs.query = async () => [{ id: 1, url: chatAddress }];
+    // The demo chat loads no trackers, so Chrome's count for it is none.
+    const rules = chrome.declarativeNetRequest as unknown as {
+      getMatchedRules: () => Promise<{ rulesMatchedInfo: unknown[] }>;
+    };
+    rules.getMatchedRules = async () => ({ rulesMatchedInfo: [] });
     document.getElementById("not-a-chat")?.setAttribute("hidden", "");
     const script = document.createElement("script");
     script.src = "popup.js";
