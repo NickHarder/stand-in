@@ -83,7 +83,17 @@ export interface PromoShots {
   /** The popup's size, and its Auto button on it. */
   readonly popupSize: { readonly width: number; readonly height: number };
   readonly autoButtonOnPopup: PictureBox;
+  /** The message box as the first words of the demo text are typed, a picture after each word,
+   * with Stand-In's live marks and its count above the box; all taken in `typingClip`. */
+  readonly typingFrames: readonly Buffer[];
+  readonly typingClip: PictureBox;
 }
+
+/** How much of the demo text the typing pictures type: up to the son's age. */
+export const TYPED_TEXT = DEMO_PASTE.slice(0, DEMO_PASTE.indexOf("(8)") + 3);
+
+/** The room above the message box the typing pictures keep, for Stand-In's count badge. */
+const BADGE_ROOM_PIXELS = 40;
 
 /** Thrown when the extension does not act on the demo page, so nothing is drawn without it. */
 class ExtensionNotActingError extends Error {
@@ -356,6 +366,35 @@ export async function takePromoShots(): Promise<PromoShots> {
     });
     await changedPage.close();
 
+    // Typing, not pasting: a picture after each word, once the live marks have caught up.
+    const typingPage = await extensionContext.newPage();
+    await typingPage.setViewportSize(CHAT_VIEWPORT);
+    await typingPage.goto(DEMO_CHAT_ADDRESS, { waitUntil: "load" });
+    await typingPage.click("#composer");
+    await typingPage.mouse.move(0, 0);
+    // The page around the box is left out, so the box sits on the stage as it grows.
+    await typingPage.addStyleTag({
+      content: "html, body, body * { background-color: transparent; }",
+    });
+    await typingPage.evaluate(() => {
+      for (const element of document.querySelectorAll<HTMLElement>(".box, .box *")) {
+        element.style.removeProperty("background-color");
+      }
+    });
+    const typingClip = {
+      x: boxOnPage.x - 1,
+      y: boxOnPage.y - 1 - BADGE_ROOM_PIXELS,
+      width: boxOnPage.width + 2,
+      height: boxOnPage.height + 2 + BADGE_ROOM_PIXELS,
+    };
+    const typingFrames: Buffer[] = [];
+    for (const word of TYPED_TEXT.split(/(?<= )/)) {
+      await typingPage.keyboard.type(word, { delay: 8 });
+      await typingPage.waitForTimeout(320);
+      typingFrames.push(await typingPage.screenshot({ clip: typingClip, omitBackground: true }));
+    }
+    await typingPage.close();
+
     const popup = await popupOnTheChat(extensionContext, extensionId);
     const popupPreview = await pictureOfPopup(popup);
     const popupHeightPixels = await popup.evaluate(() => document.body.scrollHeight);
@@ -393,6 +432,8 @@ export async function takePromoShots(): Promise<PromoShots> {
       keepOnPanel,
       popupSize: { width: POPUP_WIDTH_PIXELS, height: popupHeightPixels },
       autoButtonOnPopup,
+      typingFrames,
+      typingClip,
     };
   } finally {
     await extensionContext.close();

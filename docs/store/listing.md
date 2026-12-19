@@ -80,7 +80,7 @@ tools/make-store-images.ts` and `node tools/make-promo-videos.ts` after `npm run
 | `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The welcome page. |
 | `store/images/promo-tile-440x280.png` | Small promo tile: icon and name, full bleed in plum, as Chrome asks for saturated tiles. |
 | `store/images/marquee-tile-1400x560.png` | Marquee tile, in plum: icon, name, "An extension by Nick Harder" and the panel. |
-| `store/promo-trailer.mp4` | 40 seconds, 1920x1080, with music, for the listing's YouTube video: it opens on a message about to go to a chatbot, its eight details lit one by one, then the family's subtract blade cuts the message in two and the version with stand-ins flies in ("The question stays. You don't."). |
+| `store/promo-trailer.mp4` | 40 seconds, 1920x1080, with music, for the listing's YouTube video: it opens on a message about to go to a chatbot, its eight details lit one by one, then the family's subtract blade cuts the message in two and the version with stand-ins flies in; a later scene types the message instead and shows the live marks and their count ("The question stays. You don't."). |
 | `store/promo-video.mp4` | 15 seconds, 1280x720, with music, for X and LinkedIn. |
 | `store/promo-short.mp4` | The same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok. |
 

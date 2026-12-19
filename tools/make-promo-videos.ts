@@ -100,7 +100,7 @@ const BRAND: FamilyBrand = {
 };
 
 /** The scenes, in order; a cut plays some of them. */
-const SCENE_NAMES = ["details", "hold", "swap", "control", "sites", "close"] as const;
+const SCENE_NAMES = ["details", "hold", "swap", "control", "typing", "sites", "close"] as const;
 type SceneName = (typeof SCENE_NAMES)[number];
 
 /** A cut of the video: when each scene starts and ends, its stage, its size and its file. */
@@ -123,8 +123,9 @@ const TRAILER_CUT: Cut = {
     details: [0, 7],
     hold: [7, 13],
     swap: [13, 20],
-    control: [20, 27],
-    sites: [27, 33],
+    control: [20, 25],
+    typing: [25, 30],
+    sites: [30, 33],
     close: [33, 40],
   },
 };
@@ -369,6 +370,12 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
     <img class="at window" id="control-popup-auto" src="${dataAddressOf(shots.popupAuto, "image/png")}" style="left:${POPUP_PLACE.left}px;top:${POPUP_PLACE.top}px;width:${shots.popupSize.width * POPUP_SCALE}px;border-radius:14px;opacity:0" alt="">
   </div>
 
+  <div class="scene" id="typing">
+    ${caption("typing-caption", "Typing instead? It marks them as you go.")}
+    ${shots.typingFrames.map((frame, frameIndex) => `<img class="at" id="typing-frame-${frameIndex}" src="${dataAddressOf(frame, "image/png")}" style="left:${boxLeftOf(layout)}px;top:${layout.box.top - (shots.typingClip.height - shots.boxOnPage.height - 2) * layout.box.scale}px;width:${shots.typingClip.width * layout.box.scale}px;opacity:0;box-shadow:none" alt="">`).join("")}
+    <div class="at centered sub pop" id="typing-sub" style="top:${boxBottom + 28}px">Send it with details still in, and Stand-In asks first.</div>
+  </div>
+
   <div class="scene" id="sites">
     ${caption("sites-caption", "Works where you ask.")}
     <div class="at centered" style="top:240px;padding:0 120px">
@@ -456,12 +463,27 @@ function animationsOf(cut: Cut): StageAnimation[] {
       );
       animations.push(poppedIn("#control-sub", clickSeconds + 0.6));
     }
+    if (sceneName === "typing") {
+      animations.push(poppedIn("#typing-caption", at(0.05)));
+      // A word every so often, each picture shown until the next, the last held to the cut.
+      const frameCount = shots.typingFrames.length;
+      const typingSeconds = 3.4;
+      shots.typingFrames.forEach((_frame, frameIndex) => {
+        const shownAt = at(0.4 + (typingSeconds * frameIndex) / frameCount);
+        const hiddenAt =
+          frameIndex === frameCount - 1
+            ? endSeconds + 1
+            : at(0.4 + (typingSeconds * (frameIndex + 1)) / frameCount);
+        animations.push(shownBetween(`#typing-frame-${frameIndex}`, shownAt, hiddenAt, 0.001));
+      });
+      animations.push(poppedIn("#typing-sub", at(3.9)));
+    }
     if (sceneName === "sites") {
       animations.push(poppedIn("#sites-caption", at(0.05)));
       SITE_NAMES.forEach((_name, siteIndex) => {
-        animations.push(poppedIn(`#site-${siteIndex}`, at(0.6 + siteIndex * 0.35)));
+        animations.push(poppedIn(`#site-${siteIndex}`, at(0.4 + siteIndex * 0.25)));
       });
-      animations.push(poppedIn("#sites-sub", at(2.8)));
+      animations.push(poppedIn("#sites-sub", at(1.9)));
     }
     if (sceneName === "close") {
       animations.push(...endCardAnimations(startSeconds, BRAND.detail !== null));
