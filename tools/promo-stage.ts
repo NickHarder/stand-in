@@ -111,6 +111,20 @@ export function slammedIn(selector: string, atSeconds: number): StageAnimation {
   };
 }
 
+/**
+ * Shows an element at once, on a frame: for what arrives with its scene's cut, so it is all there
+ * on the cut's first frame with the rest of the scene, never fading in a moment behind it.
+ */
+export function shownOnCut(selector: string, atSeconds: number): StageAnimation {
+  return {
+    selector,
+    keyframes: [
+      { at: atSeconds - 0.001, opacity: 0 },
+      { at: atSeconds, opacity: 1 },
+    ],
+  };
+}
+
 /** Shows an element from one time to another, with a short fade each way. */
 export function shownBetween(
   selector: string,
@@ -382,7 +396,7 @@ export function endCardAnimations(startSeconds: number, hasDetail: boolean): Sta
   return order.map((selector, index) =>
     index === 1
       ? slammedIn(selector, startSeconds + 0.2)
-      : poppedIn(selector, startSeconds + (index === 0 ? 0.05 : 0.25 + index * 0.35)),
+      : poppedIn(selector, startSeconds + (index === 0 ? 0 : 0.25 + index * 0.35)),
   );
 }
 
@@ -395,6 +409,90 @@ export function familyStageCss(width: number, height: number): string {
   .at { position: absolute; }
   .centered { left: 0; right: 0; text-align: center; }
   .pop, .end-pop { opacity: 0; }`;
+}
+
+/**
+ * The shortest gap, in frames, between two things arriving that reads as meant: closer than this
+ * (but not on the same frame) they look like one arrival that missed, a frame or two out.
+ */
+const NEAR_MISS_FRAMES = 6;
+
+/** A time in seconds on the film's frame grid, so every change lands on a whole frame. */
+function onFrame(seconds: number, framesPerSecond: number): number {
+  return Math.round(seconds * framesPerSecond) / framesPerSecond;
+}
+
+/** The animations with every keyframe moved to its nearest whole frame. */
+function snappedToFrames(
+  animations: readonly StageAnimation[],
+  framesPerSecond: number,
+): StageAnimation[] {
+  return animations.map(({ selector, keyframes }) => ({
+    selector,
+    keyframes: keyframes.map((keyframe) => ({
+      ...keyframe,
+      at: onFrame(keyframe.at, framesPerSecond),
+    })),
+  }));
+}
+
+/**
+ * The frame on which each element starts to appear: the last keyframe at opacity 0 before its
+ * opacity first rises. A subtract's halves, the pointer and a countdown's ticks are left out:
+ * they appear by design mid-move, or on a clock of their own.
+ */
+function entranceFrames(
+  animations: readonly StageAnimation[],
+  framesPerSecond: number,
+): { selector: string; frame: number }[] {
+  const entrances: { selector: string; frame: number }[] = [];
+  for (const { selector, keyframes } of animations) {
+    if (selector.endsWith("-slice-b") || /pointer|tick/.test(selector)) continue;
+    const sortedKeyframes = [...keyframes].sort((first, second) => first.at - second.at);
+    const firstShownIndex = sortedKeyframes.findIndex(
+      (keyframe) => keyframe.opacity !== undefined && Number(keyframe.opacity) > 0,
+    );
+    const hiddenBefore = sortedKeyframes[firstShownIndex - 1];
+    if (firstShownIndex <= 0 || hiddenBefore === undefined || Number(hiddenBefore.opacity) !== 0) {
+      continue;
+    }
+    entrances.push({ selector, frame: Math.round(hiddenBefore.at * framesPerSecond) });
+  }
+  return entrances;
+}
+
+/**
+ * Pairs of elements that start to appear one to five frames apart: two things meant to land
+ * together that miss by a few milliseconds, which reads as a glitch. Things meant together go on
+ * the same frame; a pop-in meant to follow comes at least `NEAR_MISS_FRAMES` later.
+ */
+export function entranceNearMisses(
+  animations: readonly StageAnimation[],
+  framesPerSecond: number,
+): string[] {
+  const entrances = entranceFrames(animations, framesPerSecond);
+  const nearMisses: string[] = [];
+  entrances.forEach((first, firstIndex) => {
+    for (const second of entrances.slice(firstIndex + 1)) {
+      const gapFrames = Math.abs(first.frame - second.frame);
+      if (gapFrames > 0 && gapFrames < NEAR_MISS_FRAMES) {
+        nearMisses.push(
+          `${first.selector} (frame ${first.frame}) and ${second.selector} (frame ${second.frame})`,
+        );
+      }
+    }
+  });
+  return nearMisses;
+}
+
+/** Fails a filming whose entrances miss each other by a few frames. */
+function requireCleanEntrances(filming: Filming): void {
+  const nearMisses = entranceNearMisses(filming.animations, filming.framesPerSecond);
+  if (nearMisses.length > 0) {
+    throw new Error(
+      `promo-stage: ${path.basename(filming.outputPath)} has things arriving a few frames apart; put them on one frame or ${NEAR_MISS_FRAMES}+ frames apart:\n  ${nearMisses.join("\n  ")}`,
+    );
+  }
 }
 
 /** Lays the animations on the stage page, paused, each over the whole length. */
@@ -460,7 +558,7 @@ async function setUpStage(page: Page, filming: Filming): Promise<void> {
       lay(animations, totalSeconds);
     },
     {
-      animations: filming.animations,
+      animations: snappedToFrames(filming.animations, filming.framesPerSecond),
       totalSeconds: filming.totalSeconds,
       layAnimationsSource: layAnimations.toString(),
     },
@@ -469,6 +567,7 @@ async function setUpStage(page: Page, filming: Filming): Promise<void> {
 
 /** Films the stage frame by frame and encodes the video, with its music if it has one. */
 export async function film(filming: Filming): Promise<void> {
+  requireCleanEntrances(filming);
   const workDirectory = mkdtempSync(path.join(tmpdir(), "promo-stage-"));
   const musicPath = path.join(workDirectory, "music.wav");
   if (filming.musicWav !== undefined) writeFileSync(musicPath, filming.musicWav);
@@ -520,7 +619,8 @@ export async function film(filming: Filming): Promise<void> {
     });
     const frameCount = Math.round(filming.totalSeconds * filming.framesPerSecond);
     for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
-      const frameMilliseconds = (frameIndex / filming.framesPerSecond) * 1000;
+      // The middle of each frame, so a change snapped to a frame's start is never caught half-way.
+      const frameMilliseconds = ((frameIndex + 0.5) / filming.framesPerSecond) * 1000;
       await page.evaluate((milliseconds) => {
         for (const animation of document.getAnimations()) animation.currentTime = milliseconds;
       }, frameMilliseconds);
@@ -542,6 +642,7 @@ export async function stills(
   filming: Filming,
   momentsSeconds: readonly number[],
 ): Promise<Buffer[]> {
+  requireCleanEntrances(filming);
   const browser = await chromium.launch({ channel: "chromium" });
   try {
     const page = await browser.newPage({

@@ -45,6 +45,7 @@ import {
   type StageAnimation,
   sceneShown,
   shownBetween,
+  shownOnCut,
   slammedIn,
   stageSize,
   stills,
@@ -411,7 +412,7 @@ function animationsOf(cut: Cut): StageAnimation[] {
     animations.push(sceneShown(`#${sceneName}`, startSeconds, endSeconds, cut.totalSeconds));
     if (sceneName === "details") {
       const countAt = at(0.3 + ringCount * 0.4 + 0.4);
-      animations.push(shownBetween("#details-question", at(0.05), countAt));
+      animations.push(shownBetween("#details-question", at(0), countAt, 0.001));
       for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
         animations.push(
           poppedIn(`#details-ring-${ringIndex}`, at(0.3 + ringIndex * 0.4), "scale(1.25)"),
@@ -421,8 +422,9 @@ function animationsOf(cut: Cut): StageAnimation[] {
       animations.push(poppedIn("#details-sub", countAt + 0.5 * pace));
     }
     if (sceneName === "hold") {
-      animations.push(poppedIn("#hold-caption", at(0.05)));
-      animations.push(poppedIn("#hold-panel", at(0.4), "translateY(60px) scale(.94)"));
+      animations.push(shownOnCut("#hold-caption", at(0)));
+      // The panel is the scene: it is there on the cut, with its caption.
+      animations.push(shownOnCut("#hold-panel", at(0)));
       HOLD_LINES.forEach((_line, lineIndex) => {
         animations.push(poppedIn(`#hold-line-${lineIndex}`, at(1.6 + lineIndex * 0.9)));
       });
@@ -448,7 +450,7 @@ function animationsOf(cut: Cut): StageAnimation[] {
       animations.push(poppedIn("#swap-sub", at(SWAP_MOMENTS.sub)));
     }
     if (sceneName === "control") {
-      animations.push(poppedIn("#control-caption", at(0.05)));
+      animations.push(shownOnCut("#control-caption", at(0)));
       const clickSeconds = at(2.4);
       pointerStops.push(
         { at: at(0.9), x: AUTO_ON_STAGE.x - 160, y: AUTO_ON_STAGE.y + 260, shown: false },
@@ -464,12 +466,14 @@ function animationsOf(cut: Cut): StageAnimation[] {
       animations.push(poppedIn("#control-sub", clickSeconds + 0.6));
     }
     if (sceneName === "typing") {
-      animations.push(poppedIn("#typing-caption", at(0.05)));
+      animations.push(shownOnCut("#typing-caption", at(0)));
       // A word every so often, each picture shown until the next, the last held to the cut.
       const frameCount = shots.typingFrames.length;
       const typingSeconds = 3.4;
       shots.typingFrames.forEach((_frame, frameIndex) => {
-        const shownAt = at(0.4 + (typingSeconds * frameIndex) / frameCount);
+        // The empty box is there on the cut, with the caption; the typing starts a moment later.
+        const shownAt =
+          frameIndex === 0 ? at(0) : at(0.4 + (typingSeconds * frameIndex) / frameCount);
         const hiddenAt =
           frameIndex === frameCount - 1
             ? endSeconds + 1
@@ -479,7 +483,7 @@ function animationsOf(cut: Cut): StageAnimation[] {
       animations.push(poppedIn("#typing-sub", at(3.9)));
     }
     if (sceneName === "sites") {
-      animations.push(poppedIn("#sites-caption", at(0.05)));
+      animations.push(shownOnCut("#sites-caption", at(0)));
       SITE_NAMES.forEach((_name, siteIndex) => {
         animations.push(poppedIn(`#site-${siteIndex}`, at(0.4 + siteIndex * 0.25)));
       });
