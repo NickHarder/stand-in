@@ -50,6 +50,13 @@
       </fieldset>
 
       <fieldset>
+        <legend>Trackers on chat sites</legend>
+        <label><input type="checkbox" id="plain-tab-titles" /> <span>Show only the site's name in a chat's tab, so scripts that read the page title learn nothing of the chat.</span></label>
+        <label><input type="checkbox" id="block-chat-trackers" /> <span>Block session recorders and ad pixels on chat sites.</span></label>
+        <p class="muted">Studies of chat sites found some sending chat titles, and some whole messages, to ad and analytics services through these two routes. Blocking uses Chrome's own rules and reads nothing; it also covers DeepSeek, Mistral, Poe, Character.AI, Meta AI, Grok, Qwen and Pi.</p>
+      </fieldset>
+
+      <fieldset>
         <legend>Replies</legend>
         <label><input type="checkbox" id="show-real-details" /> <span>Show the real names and details in replies on your screen.</span></label>
         <p class="muted">The chat still only has the stand-ins, but the real details then sit in the chat page, where its own scripts can read them.</p>

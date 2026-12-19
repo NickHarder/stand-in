@@ -20,6 +20,8 @@ Swaps your name, age and contact details for stand-ins before a chatbot sees the
 - Lets you keep any change as written, say more or less, or paste the original, in one click.
 - Hides the words on your own private list every time: an unusual name, a condition, a workplace.
   Select one on any page and right-click to add it.
+- Keeps chats from trackers: the tab shows only the site's name, and session recorders and ad
+  pixels are blocked on chat sites.
 - Switches to Auto or Off for any chat from the toolbar.
 
 Stand-In reads only what you paste or type into those chats' message boxes, and rewrites it in your browser. It has no
@@ -43,10 +45,18 @@ identifying details are replaced or generalised before the site receives them.
 - **contextMenus**: adds "Always hide" to the right-click menu when text is selected, so the
   person can put a selected word on their private list. Chrome hands over the selected text only
   when the person picks the item; nothing is read from the page otherwise.
+- **declarativeNetRequest**: blocks session recorders (Microsoft Clarity, Hotjar, FullStory and
+  others) and ad pixels (Meta, Google Ads, LinkedIn, TikTok and others) on chat sites, through a
+  fixed rule set in the package that acts only on requests made by a chat site. Studies found
+  chat sites passing conversation titles and prompts to these services. The extension reads no
+  request; Chrome applies the rules. The setting turns the rule set off.
+- **activeTab**: lets the popup ask Chrome how many requests the rules blocked on the tab the
+  person opened it on.
 - **Host access to chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com and
   www.perplexity.ai** (through the content script's matches): to hold a paste into the chat's
   message box, mark details as the person types and hold a message that still has them when it
-  is sent, rewrite it in the page, and put the chosen text in. No other site.
+  is sent, rewrite it in the page, and put the chosen text in, and, from a small script in the
+  page's own world, keep the tab's title to the site's name. No other site.
 
 ## Remote code
 
