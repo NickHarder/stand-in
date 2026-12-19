@@ -22,8 +22,11 @@ export const familyColors = {
 /** The line every listing of the family closes on. */
 export const familyClosingLine = "Nothing leaves your browser.";
 
-/** The family's name, as the endorser line on tiles and end cards says it: "A Small Print extension". */
-export const familyName = "Small Print";
+/** The maker's name, which the family's extensions carry as their endorser. */
+export const familyName = "Nick Harder";
+
+/** The endorser line on the marquee tile, the end cards and the website. */
+export const familyEndorser = `An extension by ${familyName}`;
 
 /** The family's own line, under the endorser on end cards and on the website. */
 export const familyLine = "The web, minus the catch.";
@@ -199,6 +202,6 @@ export function marqueeTilePage(
   .endorser{margin:14px 0 0;font-size:22px;font-weight:600;color:rgba(255,255,255,.72)}
   .picture{flex:1;display:flex;align-items:center;justify-content:center}
   </style><div class="brand">${iconOnCream(member, 150)}<h1>${member.name}</h1>
-  <p class="endorser">A ${familyName} extension</p></div>
+  <p class="endorser">${familyEndorser}</p></div>
   <div class="picture">${pictureHtml}</div></html>`;
 }

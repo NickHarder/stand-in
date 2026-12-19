@@ -16,8 +16,8 @@ import {
   familyCallToAction,
   familyClosingLine,
   familyColors,
+  familyEndorser,
   familyLine,
-  familyName,
 } from "./store-frames.ts";
 
 /** The stage's size, in CSS pixels; a video is the stage at a scale. */
@@ -187,7 +187,6 @@ export interface FamilyBrand {
   readonly detail: string | null;
 }
 
-const FAMILY_NAME = familyName;
 const FAMILY_LINE = familyLine;
 const CALL_TO_ACTION = familyCallToAction;
 const CLOSING_LINE = familyClosingLine;
@@ -214,68 +213,141 @@ export function cornerIconShown(endSeconds: number): StageAnimation {
 }
 
 /**
- * The subtract stroke: a bar in the bright accent, tilted, that sweeps left to right across a box
- * on the stage. Put it inside the scene, over what it removes.
+ * The subtract stroke: a thin blade of light in the bright accent, tilted 4 degrees, that slashes
+ * left to right across a box on the stage. Put it inside the scene, over what it cuts.
  */
 export function subtractStrokeHtml(
   id: string,
   brand: FamilyBrand,
   box: { left: number; top: number; width: number; height: number },
 ): string {
-  const barHeight = Math.max(14, Math.round(box.height * 0.16));
+  const bladeHeight = Math.max(6, Math.round(box.height * 0.06));
   return `<div id="${id}" style="position:absolute;left:${box.left}px;top:${box.top}px;width:${box.width}px;
     height:${box.height}px;pointer-events:none;z-index:15;overflow:visible">
-    <div id="${id}-bar" style="position:absolute;left:-8%;top:${(box.height - barHeight) / 2}px;width:116%;
-      height:${barHeight}px;border-radius:${barHeight}px;background:${brand.brightAccent};
-      box-shadow:0 0 28px ${brand.brightAccent};transform-origin:left center;transform:rotate(4deg) scaleX(0);opacity:0"></div>
+    <div id="${id}-bar" style="position:absolute;left:-8%;top:${(box.height - bladeHeight) / 2}px;width:116%;
+      height:${bladeHeight}px;border-radius:${bladeHeight}px;background:linear-gradient(90deg,transparent,#fff 12%,${brand.brightAccent} 40%,#fff 92%,transparent);
+      box-shadow:0 0 18px ${brand.brightAccent},0 0 42px ${brand.brightAccent};transform-origin:left center;transform:rotate(4deg) scaleX(0);opacity:0"></div>
   </div>`;
 }
 
-/** How long the subtract takes, in seconds: the stroke draws, then it and what it removes fall away. */
+/**
+ * How long the subtract takes, in seconds: the blade slashes across, what it cuts splits along the
+ * cut and its halves fall away, and the new thing can fly in at the end.
+ */
 export const subtractSeconds = 0.6;
 
+/** How long the blade takes to cross, in seconds. */
+const BLADE_SECONDS = 0.24;
+
+/** The selector of the lower half's copy that the stage makes for a cut element. */
+export function lowerHalfOf(selector: string): string {
+  return `${selector}-slice-b`;
+}
+
 /**
- * The subtract at a time: the stroke draws across in 0.6 seconds, and each element it removes
- * drops and fades as the stroke passes, then the stroke falls away too.
+ * The subtract at a time: the blade slashes across, and each element it reaches is cut in two
+ * along the blade's line, the two halves parting and falling away, one each side. The stage makes
+ * each lower half from a copy of its element (`lowerHalfOf`), so an element to cut must be named
+ * by its id.
  *
  * @param id - The stroke's id, as given to `subtractStrokeHtml`.
- * @param atSeconds - When the stroke starts.
- * @param removedSelectors - What falls away, in the order the stroke reaches it.
+ * @param atSeconds - When the blade starts.
+ * @param removedSelectors - What it cuts, by id, in the order the blade reaches it.
  */
 export function subtractAnimations(
   id: string,
   atSeconds: number,
   removedSelectors: readonly string[],
 ): StageAnimation[] {
+  const crossed = atSeconds + BLADE_SECONDS;
   const stroke: StageAnimation = {
     selector: `#${id}-bar`,
     keyframes: [
-      { at: atSeconds, opacity: 1, transform: "rotate(4deg) scaleX(0)", easing: easings.glide },
-      { at: atSeconds + subtractSeconds, opacity: 1, transform: "rotate(4deg) scaleX(1)" },
       {
-        at: atSeconds + subtractSeconds + 0.05,
+        at: atSeconds,
         opacity: 1,
-        transform: "rotate(4deg) scaleX(1)",
-        easing: easings.slam,
+        transform: "rotate(4deg) scaleX(0) scaleY(1)",
+        easing: "cubic-bezier(.7,0,.3,1)",
       },
+      { at: crossed, opacity: 1, transform: "rotate(4deg) scaleX(1) scaleY(1)" },
       {
-        at: atSeconds + subtractSeconds + 0.5,
-        opacity: 0,
-        transform: "translateY(90px) rotate(4deg) scaleX(1)",
+        at: crossed + 0.06,
+        opacity: 1,
+        transform: "rotate(4deg) scaleX(1) scaleY(1.6)",
+        easing: "ease-in",
       },
+      { at: crossed + 0.34, opacity: 0, transform: "rotate(4deg) scaleX(1) scaleY(0)" },
     ],
   };
-  const removed = removedSelectors.map((selector, index): StageAnimation => {
-    const passSeconds = atSeconds + (subtractSeconds * (index + 1)) / (removedSelectors.length + 1);
-    return {
-      selector,
-      keyframes: [
-        { at: passSeconds, opacity: 1, transform: "none", easing: easings.slam },
-        { at: passSeconds + 0.45, opacity: 0, transform: "translateY(60px) rotate(5deg)" },
-      ],
-    };
+  const whole = "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
+  const upperCut = "polygon(0% 0%, 100% 0%, 100% 57%, 0% 43%)";
+  const lowerCut = "polygon(0% 43%, 100% 57%, 100% 100%, 0% 100%)";
+  const halves = removedSelectors.flatMap((selector, index): StageAnimation[] => {
+    const cutSeconds = atSeconds + (BLADE_SECONDS * (index + 1)) / (removedSelectors.length + 1);
+    return [
+      {
+        selector,
+        keyframes: [
+          { at: cutSeconds - 0.001, opacity: 1, clipPath: whole, transform: "none" },
+          { at: cutSeconds, opacity: 1, clipPath: upperCut, transform: "none", easing: "ease-out" },
+          {
+            at: cutSeconds + 0.14,
+            opacity: 1,
+            clipPath: upperCut,
+            transform: "translate(-26px, -12px) rotate(-5deg)",
+            easing: "cubic-bezier(.5,0,.9,.5)",
+          },
+          {
+            at: cutSeconds + 0.7,
+            opacity: 0,
+            clipPath: upperCut,
+            transform: "translate(-70px, 190px) rotate(-16deg)",
+          },
+        ],
+      },
+      {
+        selector: lowerHalfOf(selector),
+        keyframes: [
+          { at: cutSeconds - 0.001, opacity: 0, clipPath: lowerCut, transform: "none" },
+          { at: cutSeconds, opacity: 1, clipPath: lowerCut, transform: "none", easing: "ease-out" },
+          {
+            at: cutSeconds + 0.12,
+            opacity: 1,
+            clipPath: lowerCut,
+            transform: "translate(24px, 10px) rotate(4deg)",
+            easing: "cubic-bezier(.5,0,.9,.5)",
+          },
+          {
+            at: cutSeconds + 0.6,
+            opacity: 0,
+            clipPath: lowerCut,
+            transform: "translate(80px, 240px) rotate(18deg)",
+          },
+        ],
+      },
+    ];
   });
-  return [stroke, ...removed];
+  return [stroke, ...halves];
+}
+
+/** The new thing flying onto the stage after a subtract: from above, a little large, to its place. */
+export function flownIn(
+  selector: string,
+  atSeconds: number,
+  fromTransform = "translate(40px, -160px) scale(1.18) rotate(-5deg)",
+): StageAnimation {
+  return {
+    selector,
+    keyframes: [
+      {
+        at: atSeconds,
+        opacity: 0,
+        transform: fromTransform,
+        easing: "cubic-bezier(.25,1.35,.5,1)",
+      },
+      { at: atSeconds + 0.5, opacity: 1, transform: "none" },
+    ],
+  };
 }
 
 /**
@@ -298,7 +370,7 @@ export function endCardHtml(brand: FamilyBrand, upright = false): string {
     <div class="end-pop" id="end-line" style="margin-top:${size(14)};font-size:${size(28)};font-weight:700;color:${brand.deepAccent}">${CLOSING_LINE}</div>
     ${detailHtml}
     <div class="end-pop" id="end-cta" style="margin-top:${size(30)}"><span style="display:inline-block;background:${brand.deepAccent};color:#fff;border-radius:999px;padding:${size(14)} ${size(34)};font-size:${size(28)};font-weight:700">${CALL_TO_ACTION}</span></div>
-    <div class="end-pop" id="end-family" style="margin-top:${size(26)};font-size:${size(19)};font-weight:600;color:${MUTED}">A ${FAMILY_NAME} extension \u00b7 ${FAMILY_LINE}</div>
+    <div class="end-pop" id="end-family" style="margin-top:${size(26)};font-size:${size(19)};font-weight:600;color:${MUTED}">${familyEndorser} \u00b7 ${FAMILY_LINE}</div>
   </div>`;
 }
 
@@ -327,6 +399,25 @@ export function familyStageCss(width: number, height: number): string {
 
 /** Lays the animations on the stage page, paused, each over the whole length. */
 function layAnimations(animations: readonly StageAnimation[], totalSeconds: number): void {
+  // A subtract's lower halves: a copy of each cut element, laid exactly over it.
+  for (const { selector } of animations) {
+    if (!selector.endsWith("-slice-b") || document.querySelector(selector) !== null) continue;
+    const original = document.querySelector(selector.slice(0, -"-slice-b".length));
+    if (!(original instanceof HTMLElement)) continue;
+    const parent = original.offsetParent;
+    if (!(parent instanceof HTMLElement)) continue;
+    const copy = original.cloneNode(true) as HTMLElement;
+    for (const inner of copy.querySelectorAll("[id]")) inner.removeAttribute("id");
+    copy.id = selector.slice(1);
+    copy.style.position = "absolute";
+    copy.style.margin = "0";
+    copy.style.left = `${original.offsetLeft}px`;
+    copy.style.top = `${original.offsetTop}px`;
+    copy.style.width = `${original.offsetWidth}px`;
+    copy.style.height = `${original.offsetHeight}px`;
+    copy.style.opacity = "0";
+    parent.appendChild(copy);
+  }
   for (const { selector, keyframes } of animations) {
     const elements = document.querySelectorAll(selector);
     if (elements.length === 0) throw new Error(`promo-stage: no ${selector} on the stage`);
