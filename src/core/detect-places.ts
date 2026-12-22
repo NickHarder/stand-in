@@ -8,7 +8,7 @@
  * the place is a large city. Where a name is shared, the place named by the region after it wins,
  * else the largest.
  */
-import { PLACE_LINES } from "../data/places.ts";
+import { PLACE_LINES } from "../data/word-lists.ts";
 import { US_STATE_CODES } from "./detect-identifiers.ts";
 import {
   sentenceAround,

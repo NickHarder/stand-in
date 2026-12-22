@@ -10,8 +10,8 @@
 
 import { COMMON_SURNAMES } from "../data/common-surnames.ts";
 import { EXTRA_FIRST_NAME_ENTRIES } from "../data/extra-first-names.ts";
-import { FIRST_NAME_ENTRIES } from "../data/first-names.ts";
 import { TOOL_NAMES, WELL_KNOWN_NAMES } from "../data/well-known-names.ts";
+import { FIRST_NAME_ENTRIES } from "../data/word-lists.ts";
 import { isNotedCity, regionAndCountryNames } from "./detect-places.ts";
 import type { NameGender, StandInVault } from "./stand-ins.ts";
 import {
