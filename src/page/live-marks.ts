@@ -141,7 +141,7 @@ export class LiveMarks {
 
   /** The screen boxes of changes in a textarea, from a hidden copy of it laid over it. */
   private boxesInTextField(
-    field: HTMLTextAreaElement | HTMLInputElement,
+    field: HTMLTextAreaElement,
     markedText: string,
     changes: readonly Change[],
   ): ScreenBox[] {
@@ -156,7 +156,7 @@ export class LiveMarks {
     const fieldBox = field.getBoundingClientRect();
     copy.style.left = `${fieldBox.left}px`;
     copy.style.top = `${fieldBox.top}px`;
-    copy.style.whiteSpace = field instanceof HTMLTextAreaElement ? "pre-wrap" : "pre";
+    copy.style.whiteSpace = "pre-wrap";
     const spans: HTMLElement[] = [];
     let copiedUpTo = 0;
     for (const change of [...changes].sort(

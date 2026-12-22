@@ -15,6 +15,12 @@ before the chat sees them. Nothing leaves your browser.
   is left as written, and offered as a change.
 - **Code stays**: in fenced code, backticks or lines that read as code, only hard identifiers change.
 
+- **Public names stay**: a public figure, a character or a brand made of a name is left as written
+(`src/data/well-known-names.ts`).
+
+The page is treated as hostile: Stand-In acts only on what the person does, never on events a script
+made; it hears pastes and keys before the page does, and keeps the keys pressed in its panel from it.
+
 Works on ChatGPT, Claude, Gemini, Copilot and Perplexity. Modes per site: **Preview** (default; the
 paste is held, a panel shows each change, Enter pastes, Esc cancels), **Auto** (changed text goes in
 at once, with Review and Undo for eight seconds) and **Off**.
@@ -22,7 +28,7 @@ at once, with Review and Undo for eight seconds) and **Off**.
 Typing is checked too, unless the site is Off or the setting "When you type" is turned off: the
 details are tinted in the message box as they are typed, with a badge that counts them and opens
 the panel, and a message sent with details still in it (by Enter or by the chat's send button) is
-held for the panel: "Send with changes", "Send as written", or Esc to keep editing.
+held for the panel (if the box does not take the changes, nothing is sent): "Send with changes", "Send as written", or Esc to keep editing.
 
 A private list (`src/core/custom-terms.ts`) holds the person's own words to always hide: an
 unusual name, a condition, a workplace, a place, anything else. Each has a kind, which says what it
@@ -50,6 +56,7 @@ attributes; the optional bundled NER model; the "speak about me as someone" swit
 npm install
 npm run typecheck && npm run lint && npm test   # strict tsc, Biome, the rules' unit tests
 npm run e2e                                     # build, then the extension in Chromium on stand-in chat pages
+                                                # and in ProseMirror, Quill and Lexical, as chat sites use
 npm run build                                   # dist/, to load unpacked at chrome://extensions
 npm run package                                 # stand-in-<version>.zip for the Web Store
 node tools/make-icons.ts                        # redraw the PNG icons from src/icons/*.svg

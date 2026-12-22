@@ -1,12 +1,15 @@
 /**
- * The one word the content script says to the title guard in the page: the name of the event it
- * sends, and what it carries. The guard runs in the page's own world, where it can stand in front
- * of the page's scripts; the content script, which reads the settings, tells it to keep guarding
- * or to stop.
+ * The one word the content script says to the title guard in the page. The guard runs in the page's
+ * own world, where it can stand in front of the page's scripts; the content script, which reads the
+ * settings, tells it to keep guarding or to stop.
+ *
+ * Any script on the page could send the same event, so the name it goes by is agreed afresh in each
+ * page: before the page's first script runs, the content script sends the guard a random name, and
+ * the guard listens to that name alone.
  */
 
-/** The event the content script sends on the document. */
-export const TITLE_GUARD_EVENT = "stand-in:title-guard";
+/** The event that carries the agreed name, sent once, before the page's scripts run. */
+export const TITLE_GUARD_GREETING = "stand-in:title-guard";
 
-/** What the event says: guard the title, or give the page its own title back. */
+/** What a later event says: guard the title, or give the page its own title back. */
 export type TitleGuardSignal = "on" | "off";

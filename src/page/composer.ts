@@ -11,25 +11,22 @@
  */
 
 /** An element a person can type into. */
-export type Composer = HTMLTextAreaElement | HTMLInputElement | HTMLElement;
+export type Composer = HTMLTextAreaElement | HTMLElement;
 
 /** Where the caret or selection was in a composer, so text can go back there. */
 export type SavedSelection =
   | { readonly kind: "text-field"; readonly start: number; readonly end: number }
   | { readonly kind: "rich"; readonly range: Range | null };
 
-/** Marks a paste event Stand-In made itself, so its own listener lets it through. */
-export const OWN_PASTE_MARK = "standInOwnPaste";
-
-/** Whether an element is a text field (textarea or text input). */
-export function isTextField(element: Element): element is HTMLTextAreaElement | HTMLInputElement {
-  return (
-    element instanceof HTMLTextAreaElement ||
-    (element instanceof HTMLInputElement && /^(?:text|search|)$/.test(element.type))
-  );
+/** Whether an element is a plain text field and not a rich editor. */
+export function isTextField(element: Element): element is HTMLTextAreaElement {
+  return element instanceof HTMLTextAreaElement;
 }
 
-/** The composer an event target is in, if it is one. */
+/**
+ * The composer an event target is in, if it is one. A one-line input is not: on a chat site it
+ * searches the chats or renames one, and holding its Enter would only be in the way.
+ */
 export function composerOf(target: EventTarget | null): Composer | null {
   if (!(target instanceof Element)) {
     return null;
@@ -71,28 +68,31 @@ export function restoreSelection(composer: Composer, saved: SavedSelection): voi
   }
 }
 
-/** Dispatch a paste event carrying text, as the editor's own paste would get it. */
-function dispatchOwnPaste(composer: Composer, text: string): boolean {
+/**
+ * Dispatch a paste event carrying text, as the editor's own paste would get it. Stand-In's own
+ * listeners pass it over, as they do every event a script made.
+ */
+function dispatchOwnPaste(composer: Composer, text: string, html = ""): boolean {
   const transfer = new DataTransfer();
   transfer.setData("text/plain", text);
+  if (html !== "") transfer.setData("text/html", html);
   const pasteEvent = new ClipboardEvent("paste", {
     clipboardData: transfer,
     bubbles: true,
     cancelable: true,
   });
-  Object.defineProperty(pasteEvent, OWN_PASTE_MARK, { value: true });
   composer.dispatchEvent(pasteEvent);
   return pasteEvent.defaultPrevented;
 }
 
 /**
  * Type text into a composer at its caret, through the editor's own pipeline. Returns whether the
- * editor took it.
+ * editor took it. An original pasted back brings its HTML, so its lists and links survive.
  */
-export function insertIntoComposer(composer: Composer, text: string): boolean {
+export function insertIntoComposer(composer: Composer, text: string, html = ""): boolean {
   const document = composer.ownerDocument;
-  const isRichMultiline = !isTextField(composer) && text.includes("\n");
-  if (isRichMultiline && dispatchOwnPaste(composer, text)) {
+  const needsAPaste = !isTextField(composer) && (text.includes("\n") || html !== "");
+  if (needsAPaste && dispatchOwnPaste(composer, text, html)) {
     return true;
   }
   if (document.execCommand("insertText", false, text)) {
@@ -111,6 +111,22 @@ export function insertIntoComposer(composer: Composer, text: string): boolean {
     return true;
   }
   return dispatchOwnPaste(composer, text);
+}
+
+/** How long an editor gets to notice a new selection before text goes in, in milliseconds. */
+const SELECTION_SETTLES_MILLISECONDS = 30;
+
+/**
+ * Type text in place of a selection just made or put back. Editors keep a selection of their own and
+ * follow the page's a moment later; Lexical (Perplexity) drops text that comes before it has.
+ */
+export async function insertAtNewSelection(
+  composer: Composer,
+  text: string,
+  html = "",
+): Promise<boolean> {
+  await new Promise((resolve) => setTimeout(resolve, SELECTION_SETTLES_MILLISECONDS));
+  return insertIntoComposer(composer, text, html);
 }
 
 /**
