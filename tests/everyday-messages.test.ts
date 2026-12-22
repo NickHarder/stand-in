@@ -194,6 +194,38 @@ describe("details in quick messages", () => {
   });
 });
 
+describe("details in profiles, families and forms", () => {
+  it.each([
+    ["My 8 year old son Theo", "My 5-to-9-year-old son Alex"],
+    ["We have two kids, 3 and 7.", "We have two kids, under 5 and 5 to 9."],
+    ["150 lbs, 38 yo female", "150 lbs, late-30s female"],
+    ["J'ai 45 ans.", "J'ai 45-49 ans."],
+    ["Ich bin Anna Schmidt aus München.", "Ich bin Jane Doe aus Bavaria."],
+    [
+      "Marketing Lead @ HubSpot | ex-Google",
+      "Marketing Lead @ a large tech company | ex-large tech company",
+    ],
+    ["He lives in Evanston IL.", "He lives in Illinois."],
+    ["I go to Cornell and Brown.", "I go to a top university and a top university."],
+    ["I'm at Penn State.", "I'm at a university."],
+    ["My car's VIN is 1HGCM82633A004352.", "My car's VIN is [VIN]."],
+    ["license plate is 7ABC123", "license plate is [license plate]"],
+    ["my username is sarahlee92", "my username is [user name]"],
+  ])("%j", (text, expected) => {
+    expect(rewritten(text)).toBe(expected);
+  });
+
+  it.each([
+    "Give me 10 names for a baby girl like Olivia, Emma or Ava",
+    "Dear Santa, thank you.",
+    "Brown and white paint",
+    "my username is not working",
+    "Explain like I'm 5 how rainbows work",
+  ])("leaves %j as written", (text) => {
+    expect(rewritten(text)).toBe(text);
+  });
+});
+
 describe("a very long paste", () => {
   it("is checked without freezing the page: ten times the text costs about ten times as much", () => {
     const paragraph =

@@ -33,6 +33,7 @@ export const KNOWN_EMPLOYERS: readonly KnownEmployer[] = [
   { names: ["OpenAI"], sector: "tech company" },
   { names: ["Anthropic"], sector: "tech company" },
   { names: ["Spotify"], sector: "tech company" },
+  { names: ["HubSpot"], sector: "tech company" },
   { names: ["Stripe"], sector: "tech company" },
   { names: ["Shopify"], sector: "tech company" },
   { names: ["LinkedIn"], sector: "tech company" },

@@ -298,7 +298,12 @@ function detectShortNamedSchools(text: string): DetectedSpan[] {
     const school = SCHOOL_BY_SHORT_NAME.get(match[1] ?? "");
     const before = textJustBefore(text, match.index, 30);
     const namesTheFaculty = /\s(?:Law School|Business School|Medical School)$/.test(match[0]);
-    if (!school || (school.needsSchoolContext && !SCHOOL_CUE.test(before) && !namesTheFaculty)) {
+    const previous = spans.at(-1);
+    const isListedWithASchool =
+      previous !== undefined &&
+      /^(?:,|,? and|,? or) $/.test(text.slice(previous.endIndex, match.index));
+    const isASchoolHere = SCHOOL_CUE.test(before) || namesTheFaculty || isListedWithASchool;
+    if (!school || (school.needsSchoolContext && !isASchoolHere)) {
       continue;
     }
     const isAnAdjective =
@@ -328,7 +333,7 @@ function detectShortNamedSchools(text: string): DetectedSpan[] {
 
 /** Words just before an employer's name that make it where somebody works. */
 const WORKPLACE_BEFORE =
-  /(?:\b(?:at|for|with|joined|joining|join|left|leaving|quit|from)\s+(?:the\s+)?|\b(?:engineer|manager|analyst|developer|designer|consultant|associate|accountant|director|lead|intern|nurse|recruiter|scientist)s?\s*[,@|–-]\s*)$/i;
+  /(?:\b(?:at|for|with|joined|joining|join|left|leaving|quit|from)\s+(?:the\s+)?|\bex-|\bformerly\s+|\b(?:engineer|manager|analyst|developer|designer|consultant|associate|accountant|director|lead|head|intern|nurse|recruiter|scientist|marketing|sales)s?\s*[,@|–-]\s*)$/i;
 
 /** Words just after an employer's name that make it where somebody works. */
 const WORKPLACE_AFTER =
@@ -336,7 +341,7 @@ const WORKPLACE_AFTER =
 
 /** Words near an employer's name that say the text is about work. */
 const WORK_CUE =
-  /\b(?:work|works|worked|working|job|jobs|employ\w*|intern\w*|join\w*|offer|hired|career|position|role|engineer|manager|analyst|developer|designer|consultant|nurse|lawyer|associate|accountant|team|boss|colleague|coworker|co-worker|salary|promotion|recruiter|interview\w*|quit|laid off|layoffs?|onboarding|contract|staff|employee)\b/i;
+  /\b(?:work|works|worked|working|job|jobs|employ\w*|intern\w*|join\w*|offer|hired|career|position|role|engineer|manager|analyst|developer|designer|consultant|nurse|lawyer|associate|accountant|team|boss|colleague|coworker|co-worker|salary|promotion|recruiter|interview\w*|quit|laid off|layoffs?|onboarding|contract|staff|employee|lead|ex|formerly|doctor|dr|psychiatrist|therapist|surgeon|dentist|paralegal|attorney)\b/i;
 
 /** "at Acme Inc", "for Northwind Traders LLC". */
 const COMPANY_SUFFIX_PATTERN =
@@ -368,7 +373,7 @@ const EMPLOYER_PATTERN = new RegExp(
 
 /** "I work at Fernwood", "a job at Dell": a workplace by what is said of it, whatever its name. */
 const WORKPLACE_BY_PHRASE_PATTERN =
-  /\b(?:work|works|worked|working|job|employed|interned|interning|internship|engineer|manager|analyst|developer|designer|consultant|accountant|director)\s+(?:at|for)\s+(?:the\s+)?([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
+  /\b(?:work|works|worked|working|job|employed|interned|interning|internship|engineer|manager|analyst|developer|designer|consultant|accountant|director|paralegal|lawyer|attorney|assistant|barista|cashier|technician|recruiter|scientist|intern)\s+(?:at|for)\s+(?:the\s+)?([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
 
 /** "our Chicago office": which office narrows down who is writing. */
 const OFFICE_PATTERN = /\b(?:my|our|their) ([A-Z][\p{L}]+(?: [A-Z][\p{L}]+)?) office\b/gu;
@@ -395,7 +400,7 @@ function employerSpan(
   written: string,
   ladder: readonly string[],
 ): DetectedSpan {
-  const wordBefore = /\b(an?|the|my|our|your|his|her|their)\s+$/i.exec(
+  const wordBefore = /\b(?:(an?|the|my|our|your|his|her|their)\s+|ex-)$/i.exec(
     textJustBefore(text, nameIndex, 7),
   );
   const endIndex = nameIndex + written.length;

@@ -70,6 +70,7 @@ const NEVER_A_NAME = new Set([
   "British",
   "Indian",
   "Claude",
+  "Santa",
   "Gemini",
   "ChatGPT",
   "Copilot",
@@ -144,7 +145,11 @@ const GREETING_CUE = /(?:^|[\n"“:>])\s*(?:Hi|Hey|Hello|Dear)\s+$/;
 
 /** Those a greeting names that are nobody in particular. */
 const NOT_GREETED_BY_NAME =
-  /^(?:All|Everyone|Everybody|Team|Folks|Guys|Friends?|There|Sir|Madam|Hiring|Customer|Customers|Colleagues?|Neighbou?rs?|Parents?|Students?|Members?|Recruiter|Support|Chat|Assistant|Bot|Both|Again|Diary|World|Kitty)$/i;
+  /^(?:All|Everyone|Everybody|Team|Folks|Guys|Friends?|There|Sir|Madam|Hiring|Customer|Customers|Colleagues?|Neighbou?rs?|Parents?|Students?|Members?|Recruiter|Support|Chat|Assistant|Bot|Both|Again|Diary|World|Kitty|Santa)$/i;
+
+/** A message that asks for names to give: the names in it are words, not people. */
+const CHOOSING_A_NAME =
+  /\b(?:baby|boy|girl|dog|cat|puppy|kitten|pet|character)s?['’]? names?\b|\bnames? for (?:an?|my|our|the|his|her)\b/i;
 
 /** "a novel by", "Dune by" where a message is about books, films or songs: an author, not a contact. */
 const AUTHOR_CUE =
@@ -338,6 +343,7 @@ export function detectNames(
     return 0;
   };
 
+  const isChoosingAName = CHOOSING_A_NAME.test(text);
   let position = 0;
   while (position < tokens.length) {
     const token = tokens[position];
@@ -469,8 +475,10 @@ export function detectNames(
         continue;
       }
       const isACapitalisedWord = isInCapitals && given === undefined;
+      const isAWordHere = isChoosingAName && !isSaidToBeAName;
       const acceptsAlone =
-        knownFirstNames.has(token.text) || hasPersonCue || (!isAmbiguous && !isACapitalisedWord);
+        !isAWordHere &&
+        (knownFirstNames.has(token.text) || hasPersonCue || (!isAmbiguous && !isACapitalisedWord));
       if (acceptsAlone) {
         const surnameFirst = surnameBeforeComma(text, tokens[position - 1], token);
         const person = vault.standInForPerson(token.text, surnameFirst?.text ?? "", gender);

@@ -391,6 +391,21 @@ const RECOGNIZERS: readonly NumberedIdRecognizer[] = [
     needsContext: false,
   },
   {
+    label: "VIN",
+    category: "device-id",
+    pattern: /\b(?=[A-Z\d]*\d)[A-HJ-NPR-Z\d]{17}\b/g,
+    contextWords: ["vin", "vehicle", "car", "chassis"],
+    needsContext: true,
+  },
+  {
+    label: "license plate",
+    category: "device-id",
+    pattern:
+      /(?<=\b(?:licen[cs]e plate|number plate|registration plate|plate number)(?: number)?(?: is|:)? )(?=[A-Z -]*\d)[A-Z\d]{2,4}[ -]?[A-Z\d]{2,4}\b/g,
+    contextWords: [],
+    needsContext: false,
+  },
+  {
     label: "reference number",
     category: "government-id",
     pattern: new RegExp(

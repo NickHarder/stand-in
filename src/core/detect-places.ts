@@ -151,10 +151,31 @@ function gazetteer(): Gazetteer {
   return builtGazetteer;
 }
 
+/** Large cities by the name their own people write, where the gazetteer has only the English one. */
+const LOCAL_NAMES: Readonly<Record<string, string>> = {
+  münchen: "munich",
+  cologne: "köln",
+  wien: "vienna",
+  roma: "rome",
+  milano: "milan",
+  firenze: "florence",
+  napoli: "naples",
+  torino: "turin",
+  venezia: "venice",
+  praha: "prague",
+  lisboa: "lisbon",
+  genève: "geneva",
+  bruxelles: "brussels",
+  warszawa: "warsaw",
+  københavn: "copenhagen",
+  göteborg: "gothenburg",
+};
+
 /** Every place of a name, the largest first; none when the gazetteer has no such name. */
 function placesNamed(name: string): Place[] {
   const { numbersByName, regions, regionNumbers, sizes, ordinaryWords } = gazetteer();
-  const numbers = numbersByName.get(name.toLowerCase());
+  const written = name.toLowerCase();
+  const numbers = numbersByName.get(written) ?? numbersByName.get(LOCAL_NAMES[written] ?? "");
   if (numbers === undefined) return [];
   return [numbers]
     .flat()
@@ -244,6 +265,12 @@ function regionAfter(
     after,
   );
   if (!commaAndWords) {
+    const stateCode = /^\s([A-Z]{2})\b/.exec(after);
+    const stateNamed = US_STATE_CODES[stateCode?.[1] ?? ""];
+    const place = candidates.find(
+      (candidate) => candidate.country === "United States" && candidate.region === stateNamed,
+    );
+    if (stateCode && place) return { length: stateCode[0].length, place };
     return null;
   }
   const named = (commaAndWords[1] ?? "").trim();

@@ -36,6 +36,7 @@ export const PANEL_STYLESHEET = `
 .mark.swapped { background: var(--swap); box-shadow: inset 0 -2px 0 var(--accent); }
 .mark.generalised { background: var(--swap); box-shadow: inset 0 -2px 0 var(--bright); }
 .mark.kept { background: transparent; box-shadow: inset 0 -1px 0 var(--muted); color: var(--muted); }
+@media (forced-colors: active) { .mark:not(.kept) { text-decoration: underline 2px; } }
 .changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .change { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; }
 .change .words { overflow-wrap: anywhere; }
