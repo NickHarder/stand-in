@@ -97,7 +97,8 @@ placed in the plot-armor-site repository).
 
 ## Images and video
 
-Made from the built extension on the made-up chat page `store/demo-chat.html`, in the family's
+The images are made from the built extension on the made-up chat page `store/demo-chat.html`, the
+videos from its own detector and a made-up chat, in the family's
 frames (`tools/store-frames.ts`, shared with the other extensions), by `node
 tools/make-store-images.ts` and `node tools/make-promo-videos.ts` after `npm run build`:
 
@@ -110,8 +111,8 @@ tools/make-store-images.ts` and `node tools/make-promo-videos.ts` after `npm run
 | `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The icon and four facts: no account, no network requests, the rules run in the browser, messages are never stored. |
 | `store/images/promo-tile-440x280.png` | Small promo tile: icon and name, full bleed in plum, as Chrome asks for saturated tiles. |
 | `store/images/marquee-tile-1400x560.png` | Marquee tile, in plum: icon, name, "An extension by Nick Harder" and the panel's message and first four rows. |
-| `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music, for the listing's YouTube video: a message about to go to a chatbot, its eight details lit one by one as the camera moves in; the blade cuts it in two and the version with stand-ins flies in, close up again ("The question stays. You don't."); the panel, close up; the marks while typing; the popup; the end card. |
-| `store/promo-video.mp4` | 15 seconds, 1280x720, with music, for X and LinkedIn. |
+| `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music, for the listing's YouTube video: you ask a chatbot for help; now it knows your name, town and son; Stand-In swaps them before you send; you still get your answer; the end card. The marks and the swaps are the extension's own; the chat and its answer are made up. |
+| `store/promo-video.mp4` | 15 seconds, 1280x720, with music, for X and LinkedIn: the same in three lines, with a shorter message. |
 | `store/promo-short.mp4` | The same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok. |
 
 The captions are drafts for the owner's review.
