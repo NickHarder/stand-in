@@ -94,7 +94,7 @@ const PRIVACY_FACTS = [
   "No account.",
   "No network requests.",
   "The rules run in your browser.",
-  "It keeps only your settings.",
+  "Your messages are never stored.",
 ];
 
 /** The panel's message and first four rows, as large as a box allows: the part to read. */
