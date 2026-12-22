@@ -11,8 +11,11 @@ import type { StandInVault } from "./stand-ins.ts";
 import { textJustAfter, textJustBefore } from "./text-tools.ts";
 import type { DetectedSpan } from "./types.ts";
 
-/** An email address. */
-const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+/**
+ * An email address. It starts only where a run of its characters starts, so a long unbroken run (a
+ * picture pasted as text) is read once, not once for every character in it.
+ */
+const EMAIL_PATTERN = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 /** Something shaped like a phone number: groups of digits with spaces, dots or dashes. */
 const PHONE_PATTERN =
@@ -102,7 +105,7 @@ const STREET_TYPES =
 
 /** A street line: a house number, one to three capitalised words, a street type, maybe a flat. */
 const STREET_PATTERN = new RegExp(
-  `\\b\\d{1,5}[A-Za-z]?\\s+(?:[A-Z][A-Za-z'’.-]*\\s+){1,3}(?:${STREET_TYPES})\\b\\.?(?:,?\\s*(?:Apt|Apartment|Unit|Suite|Ste|Flat|#)\\.?\\s*[\\w-]+)?`,
+  `\\b\\d{1,5}[A-Za-z]?\\s+(?:(?:[A-Z][A-Za-z'’.-]*|\\d{1,3}(?:st|nd|rd|th))\\s+){1,3}(?:${STREET_TYPES})\\b\\.?(?:,?\\s*(?:Apt|Apartment|Unit|Suite|Ste|Flat|#)\\.?\\s*[\\w-]+)?`,
   "g",
 );
 

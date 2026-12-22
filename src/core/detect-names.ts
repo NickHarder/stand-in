@@ -177,7 +177,7 @@ const THING_AFTER =
 
 /** Words just before a name that make it a saint's or a title's, not a person in the chat. */
 const NOT_A_PERSON_BEFORE =
-  /\b(?:St\.?|Saint|San|Santa|São|Hurricane|Mount|Mt\.?|Lake|Fort|Port)\s+$/;
+  /\b(?:St\.?|Saint|San|Santa|São|Hurricane|Mount|Mt\.?|Lake|Fort|Port|\d+(?:st|nd|rd|th))\s+$/;
 
 /** A sign-off line, under which a name stands. */
 const SIGN_OFF_PATTERN =
