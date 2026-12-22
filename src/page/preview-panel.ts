@@ -83,12 +83,18 @@ export const REVIEW_WORDS: PanelWords = {
   cancel: "Close",
 };
 
+/** The most changes listed under the text; a contact list of thousands would freeze the page. */
+const MOST_ROWS = 100;
+
+/** The parts of the panel that scroll on their own. */
+const SCROLLING_PARTS = [".body", ".preview"] as const;
+
 /** What the panel reports back. */
 export interface PanelChoices {
   /** The words on its buttons; a paste's when absent. */
   readonly words?: PanelWords;
   /** Put the changed text in. */
-  readonly onInsertChanged: (text: string, changes: readonly Change[]) => void;
+  readonly onInsertChanged: (text: string, changes: readonly Change[]) => void | Promise<void>;
   /** Put the original in. */
   readonly onInsertOriginal: () => void;
   /** Close with nothing put in. */
@@ -107,7 +113,11 @@ function shownReplacement(change: Change, level: number): string {
 }
 
 /** The shadow root Stand-In draws in, made once per page. */
-function shadowRootFor(document: Document): { root: ShadowRoot; container: HTMLElement } {
+function shadowRootFor(document: Document): {
+  host: HTMLElement;
+  root: ShadowRoot;
+  container: HTMLElement;
+} {
   const host = document.createElement("stand-in-panel");
   host.setAttribute("data-stand-in", "");
   const root = host.attachShadow({ mode: "closed" });
@@ -115,8 +125,12 @@ function shadowRootFor(document: Document): { root: ShadowRoot; container: HTMLE
   style.textContent = PANEL_STYLESHEET;
   const container = makeElement(document, "div", { className: "stand-in" });
   root.append(style, container);
+  // A press inside is not the page's: a menu that closes on a press outside it stays as it is.
+  for (const eventName of ["click", "mousedown", "mouseup", "pointerdown", "pointerup"]) {
+    container.addEventListener(eventName, (event) => event.stopPropagation());
+  }
   document.documentElement.append(host);
-  return { root, container };
+  return { host, root, container };
 }
 
 /** The preview panel and the toast, drawn in one closed shadow root. */
@@ -124,6 +138,7 @@ export class PreviewPanel {
   private readonly document: Document;
   private readonly container: HTMLElement;
   private readonly root: ShadowRoot;
+  private readonly host: HTMLElement;
   private changes: Change[] = [];
   /** The word being added to the private list, while its little form is open. */
   private termDraft: string | null = null;
@@ -133,7 +148,8 @@ export class PreviewPanel {
 
   constructor(document: Document) {
     this.document = document;
-    const { root, container } = shadowRootFor(document);
+    const { host, root, container } = shadowRootFor(document);
+    this.host = host;
     this.root = root;
     this.container = container;
   }
@@ -143,9 +159,45 @@ export class PreviewPanel {
     return this.container;
   }
 
-  /** Whether the person is typing a word for the private list, so Enter and Esc are the form's. */
-  isEditingTerm(): boolean {
-    return this.choices !== null && this.termDraft !== null;
+  /** Whether an event came from inside Stand-In's shadow root. */
+  isInside(event: Event): boolean {
+    return event.target === this.host;
+  }
+
+  /**
+   * Take a key while the panel is open: Esc closes the word form or the panel, Tab stays inside,
+   * and Enter presses the button that has the focus, adds the word being typed, or, from anywhere
+   * else, makes the changes. An Enter still held down from sending the message does nothing.
+   */
+  handleKey(event: KeyboardEvent): void {
+    if (!this.isOpen() || event.isComposing) return;
+    const focused = this.root.activeElement;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (this.termDraft !== null) this.cancelTerm();
+      else this.cancel();
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      this.moveFocus(event.shiftKey ? -1 : 1);
+    } else if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+    } else if (event.key === "Enter" && !(focused instanceof HTMLButtonElement)) {
+      event.preventDefault();
+      if (focused?.closest(".term-form")) this.addDraftedTerm();
+      else this.insertChanged();
+    }
+  }
+
+  /** Move the focus to the next or the last control of the panel, around its ends. */
+  private moveFocus(direction: 1 | -1): void {
+    const controls = [
+      ...this.container.querySelectorAll<HTMLElement>(
+        ".panel button:not(:disabled), .panel input, .panel select",
+      ),
+    ];
+    const current = controls.indexOf(this.root.activeElement as HTMLElement);
+    const next = current === -1 && direction === -1 ? -1 : current + direction;
+    controls.at(next % controls.length)?.focus();
   }
 
   /** The text selected in the panel, or on the page, to offer as a word for the list. */
@@ -163,6 +215,15 @@ export class PreviewPanel {
     this.termDraft = this.selectedText();
     this.redraw();
     this.container.querySelector<HTMLInputElement>(".term-text")?.focus();
+  }
+
+  /** Put the word in the little form on the list. */
+  private addDraftedTerm(): void {
+    const text = this.container.querySelector<HTMLInputElement>(".term-text")?.value ?? "";
+    const kind = this.container.querySelector<HTMLSelectElement>(".term-kind")?.value;
+    this.addTerm(text, kind as CustomTermKind).catch((error: unknown) =>
+      console.error("Stand-In could not add the word to the private list:", error),
+    );
   }
 
   /** Put the drafted word on the list and show the changes with it. */
@@ -215,9 +276,6 @@ export class PreviewPanel {
       },
     });
     input.value = this.termDraft;
-    input.addEventListener("input", () => {
-      this.termDraft = input.value;
-    });
     const select = makeElement(document, "select", {
       className: "term-kind",
       attributes: { "aria-label": "What it is" },
@@ -229,18 +287,6 @@ export class PreviewPanel {
       });
       select.append(option);
     }
-    const add = (): void => {
-      void this.addTerm(input.value, select.value as CustomTermKind);
-    };
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        add();
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        this.cancelTerm();
-      }
-    });
     return makeElement(document, "div", { className: "term-form" }, [
       input,
       select,
@@ -248,7 +294,7 @@ export class PreviewPanel {
         className: "primary small",
         text: "Always hide",
         attributes: { type: "button" },
-        onClick: add,
+        onClick: () => this.addDraftedTerm(),
       }),
       makeElement(document, "button", {
         className: "link",
@@ -276,7 +322,10 @@ export class PreviewPanel {
     this.choices = choices;
     this.hideToast();
     this.termDraft = null;
+    if (!this.host.isConnected) this.document.documentElement.append(this.host);
+    this.container.querySelector(".panel")?.remove();
     this.render(anchor);
+    this.container.querySelector<HTMLElement>(".actions .primary")?.focus({ preventScroll: true });
   }
 
   /** Close the panel. */
@@ -292,7 +341,7 @@ export class PreviewPanel {
     const text = applyChanges(this.originalText, this.changes);
     const changes = this.changes;
     this.close();
-    choices.onInsertChanged(text, changes);
+    void choices.onInsertChanged(text, changes);
   }
 
   /** Put the original in. */
@@ -334,14 +383,32 @@ export class PreviewPanel {
     this.redraw();
   }
 
-  /** Draw again where the panel is. */
+  /** Draw again where the panel is, the focus, the scrolling and a half-typed word kept. */
   private redraw(): void {
     const panel = this.container.querySelector<HTMLElement>(".panel");
-    const rectangle = panel?.getBoundingClientRect();
-    this.render(
-      rectangle ? new DOMRect(rectangle.left, rectangle.bottom, 0, 0) : new DOMRect(16, 16, 0, 0),
-      panel ?? null,
-    );
+    if (!panel) return;
+    const typedWord = panel.querySelector<HTMLInputElement>(".term-text")?.value;
+    if (this.termDraft !== null && typedWord !== undefined) this.termDraft = typedWord;
+    const focusKey = (this.root.activeElement as HTMLElement | null)?.dataset.control;
+    const scrolls = SCROLLING_PARTS.map((part) => panel.querySelector(part)?.scrollTop ?? 0);
+    this.render(new DOMRect(), panel);
+    SCROLLING_PARTS.forEach((part, index) => {
+      const element = this.container.querySelector(part);
+      if (element) element.scrollTop = scrolls[index] ?? 0;
+    });
+    const again =
+      focusKey === undefined
+        ? null
+        : this.container.querySelector<HTMLButtonElement>(`[data-control="${focusKey}"]`);
+    const control =
+      again && !again.disabled
+        ? again
+        : this.container.querySelector<HTMLElement>(
+            focusKey?.includes("step")
+              ? `[data-control="toggle-${focusKey.split("-").at(-1)}"]`
+              : ".actions .primary",
+          );
+    control?.focus({ preventScroll: true });
   }
 
   /** The paste as it will go in, each change a mark that toggles it. */
@@ -349,7 +416,7 @@ export class PreviewPanel {
     const document = this.document;
     const block = makeElement(document, "div", {
       className: "preview",
-      attributes: { "aria-label": "What will be pasted" },
+      attributes: { role: "group", "aria-label": "The text with its changes" },
     });
     let copiedUpTo = 0;
     for (const change of [...this.changes].sort(
@@ -363,6 +430,7 @@ export class PreviewPanel {
         text: shown === "" ? "⌫" : shown,
         attributes: {
           type: "button",
+          "data-control": `mark-${change.changeId}`,
           title: isOn
             ? `Was “${change.original.trim()}”. Click to keep it as written.`
             : "Kept as written. Click to change it.",
@@ -386,6 +454,7 @@ export class PreviewPanel {
       attributes: {
         type: "button",
         role: "checkbox",
+        "data-control": `toggle-${change.changeId}`,
         "aria-checked": String(isOn),
         "aria-label": `Change ${CATEGORY_LABELS[change.category]} “${change.original.trim()}”`,
       },
@@ -415,7 +484,8 @@ export class PreviewPanel {
           text: "−",
           attributes: {
             type: "button",
-            "aria-label": "Say more",
+            "data-control": `step-more-${change.changeId}`,
+            "aria-label": `Say more about “${change.original.trim()}”`,
             title: "Say more",
             ...(level <= 1 ? { disabled: "" } : {}),
           },
@@ -426,7 +496,8 @@ export class PreviewPanel {
           text: "+",
           attributes: {
             type: "button",
-            "aria-label": "Say less",
+            "data-control": `step-less-${change.changeId}`,
+            "aria-label": `Say less about “${change.original.trim()}”`,
             title: "Say less",
             ...(level >= change.ladder.length - 1 ? { disabled: "" } : {}),
           },
@@ -452,13 +523,23 @@ export class PreviewPanel {
       "div",
       {
         className: "panel",
-        attributes: { role: "dialog", "aria-label": words.title },
+        attributes: {
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": words.title,
+          "aria-describedby": "summary",
+          tabindex: "-1",
+        },
       },
       [
         makeElement(document, "div", { className: "brand" }, [
           makeIcon(document, 20),
           makeElement(document, "strong", { text: "Stand-In" }),
-          makeElement(document, "span", { className: "summary", text: summary }),
+          makeElement(document, "span", {
+            className: "summary",
+            text: summary,
+            attributes: { id: "summary", role: "status" },
+          }),
         ]),
         makeElement(document, "div", { className: "body" }, [
           this.previewBlock(),
@@ -466,8 +547,16 @@ export class PreviewPanel {
             document,
             "ul",
             { className: "changes" },
-            this.changes.map((change) => this.changeRow(change)),
+            this.changes.slice(0, MOST_ROWS).map((change) => this.changeRow(change)),
           ),
+          ...(this.changes.length > MOST_ROWS
+            ? [
+                makeElement(document, "p", {
+                  className: "hint",
+                  text: `And ${this.changes.length - MOST_ROWS} more, marked in the text above.`,
+                }),
+              ]
+            : []),
           makeElement(document, "p", { className: "hint", text: MAY_MISS_LINE }),
           ...[this.alwaysHideBlock()].filter((block): block is HTMLElement => block !== null),
         ]),
@@ -540,7 +629,7 @@ export class PreviewPanel {
         makeElement(document, "span", { text: message }),
         ...actions.map((action) =>
           makeElement(document, "button", {
-            className: "link",
+            className: `link ${action.label.toLowerCase()}`,
             text: action.label,
             attributes: { type: "button" },
             onClick: () => {

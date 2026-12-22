@@ -16,7 +16,7 @@ import { chatSiteOf } from "./sites.ts";
 const OFF_BADGE_TEXT = "off";
 
 /** The badge's colour, the family's muted grey. */
-const OFF_BADGE_COLOUR = "#6b6f7b";
+const OFF_BADGE_COLOUR = "#666a76";
 
 /** The badge that says a word went on the list. */
 const ADDED_BADGE_TEXT = "✓";

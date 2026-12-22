@@ -12,19 +12,20 @@
  * held for the panel.
  *
  * A paste with nothing to change goes through untouched in every mode, as does a paste of files.
+ * Listeners sit on the window, first in line, so a held paste is not seen by the page's own.
  * Nothing is sent anywhere: the rewriting is rules and lists bundled in this script.
  */
 
 import { type CustomTerm, withCustomTerm } from "./core/custom-terms.ts";
 import { anyChangeMade, applyChanges, findChanges, isAlreadyAStandIn } from "./core/rewrite.ts";
 import { StandInVault } from "./core/stand-ins.ts";
-import { TITLE_GUARD_EVENT, type TitleGuardSignal } from "./core/title-guard-signal.ts";
+import { TITLE_GUARD_GREETING, type TitleGuardSignal } from "./core/title-guard-signal.ts";
 import type { Change } from "./core/types.ts";
 import {
   type Composer,
   composerOf,
+  insertAtNewSelection,
   insertIntoComposer,
-  OWN_PASTE_MARK,
   restoreSelection,
   type SavedSelection,
   saveSelection,
@@ -42,6 +43,9 @@ import {
   saveSettings,
   settingsFrom,
 } from "./settings.ts";
+
+/** The name this page's title guard listens to, unknown to the page's own scripts. */
+const TITLE_GUARD_CHANNEL = crypto.randomUUID();
 
 /** How long the toast after an automatic change stays, in seconds. */
 const TOAST_SECONDS = 8;
@@ -94,28 +98,39 @@ function changedSummary(changes: readonly Change[]): string {
 }
 
 /** Put text where the caret was. */
-function putIn(composer: Composer, saved: SavedSelection, text: string): void {
+function putIn(composer: Composer, saved: SavedSelection, text: string, html = ""): void {
   restoreSelection(composer, saved);
-  insertIntoComposer(composer, text);
+  void insertAtNewSelection(composer, text, html);
+}
+
+/** What was pasted: its text, and its HTML so that the original can go in as it was copied. */
+interface HeldPaste {
+  readonly text: string;
+  readonly html: string;
 }
 
 /** Open the panel for a held paste. */
 function openPreview(
   composer: Composer,
   saved: SavedSelection,
-  originalText: string,
+  paste: HeldPaste,
   changes: readonly Change[],
 ): void {
-  thePanel().open(originalText, changes, caretRectangle(composer), {
-    onInsertChanged: (text) => putIn(composer, saved, text),
+  thePanel().open(paste.text, changes, caretRectangle(composer), {
+    onInsertChanged: (text, finalChanges) => {
+      typingCheck.keepAsWritten(
+        finalChanges.filter((change) => change.level === 0).map((change) => change.original),
+      );
+      putIn(composer, saved, text);
+    },
     onInsertOriginal: () => {
       typingCheck.keepAsWritten(changes.map((change) => change.original));
-      putIn(composer, saved, originalText);
+      putIn(composer, saved, paste.text, paste.html);
     },
     onCancel: () => restoreSelection(composer, saved),
     onAlwaysHide: async (term) => {
       await addToPrivateList(term);
-      return findChanges(originalText, {
+      return findChanges(paste.text, {
         vault,
         groupsTurnedOff: new Set(settings.groupsTurnedOff),
         customTerms: settings.customTerms,
@@ -127,10 +142,10 @@ function openPreview(
 /** Put the changed text in at once, with a toast to review or undo it. */
 function insertAutomatically(
   composer: Composer,
-  originalText: string,
+  paste: HeldPaste,
   changes: readonly Change[],
 ): void {
-  const changedText = applyChanges(originalText, changes);
+  const changedText = applyChanges(paste.text, changes);
   insertIntoComposer(composer, changedText);
   thePanel().showToast(
     changedSummary(changes),
@@ -139,7 +154,7 @@ function insertAutomatically(
         label: "Review",
         run: () => {
           if (selectInsertedText(composer, changedText)) {
-            openPreview(composer, saveSelection(composer), originalText, changes);
+            openPreview(composer, saveSelection(composer), paste, changes);
           }
         },
       },
@@ -148,7 +163,7 @@ function insertAutomatically(
         run: () => {
           if (selectInsertedText(composer, changedText)) {
             typingCheck.keepAsWritten(changes.map((change) => change.original));
-            insertIntoComposer(composer, originalText);
+            void insertAtNewSelection(composer, paste.text, paste.html);
           }
         },
       },
@@ -179,14 +194,19 @@ const typingCheck = startTypingCheck({
   addToPrivateList,
 });
 
-/** Hold a paste into a chat's box, if there is anything to change in it. */
+/**
+ * Hold a paste into a chat's box, if there is anything to change in it. Only a paste the person
+ * made: a script on the page that sends its own would learn, from what changes, which words are on
+ * the private list. A paste from a spreadsheet brings a picture of its cells beside their text; it
+ * is the text that counts.
+ */
 function onPaste(event: ClipboardEvent): void {
-  if ((event as unknown as Record<string, unknown>)[OWN_PASTE_MARK] === true) return;
+  if (!event.isTrusted) return;
   const mode = modeForSite(settings, location.host);
   if (mode === "off") return;
   const composer = composerOf(event.target);
   const transfer = event.clipboardData;
-  if (!composer || !transfer || transfer.files.length > 0) return;
+  if (!composer || !transfer) return;
   const originalText = transfer.getData("text/plain");
   if (originalText.trim() === "") return;
   const changes = findChanges(originalText, {
@@ -194,40 +214,44 @@ function onPaste(event: ClipboardEvent): void {
     groupsTurnedOff: new Set(settings.groupsTurnedOff),
     customTerms: settings.customTerms,
   });
-  if (changes.length === 0 || (mode === "auto" && !anyChangeMade(changes))) return;
+  if (!anyChangeMade(changes)) return;
+  const paste: HeldPaste = { text: originalText, html: transfer.getData("text/html") };
   event.preventDefault();
   event.stopImmediatePropagation();
   if (mode === "auto") {
-    insertAutomatically(composer, originalText, changes);
+    insertAutomatically(composer, paste, changes);
   } else {
-    openPreview(composer, saveSelection(composer), originalText, changes);
+    openPreview(composer, saveSelection(composer), paste, changes);
   }
 }
 
-/** While the panel is open, Enter pastes the changed text and Esc cancels; the chat never sees them. */
+/**
+ * Keep what the person does inside the panel from the page. The panel's root is closed, but key
+ * and text events still cross it, letters and all, so a script on the page could read a word as it
+ * is typed for the private list. They are stopped here, before any listener of the page's, and the
+ * panel is told of the keys it needs.
+ */
+function shieldPanel(event: Event): void {
+  if (!panel?.isInside(event)) return;
+  event.stopImmediatePropagation();
+  if (event.type === "keydown") panel.handleKey(event as KeyboardEvent);
+}
+
+/** The panel's keys while the focus is still on the page: the chat never sees them. */
 function onKeyDown(event: KeyboardEvent): void {
-  if (!panel?.isOpen() || panel.isEditingTerm() || event.isComposing) return;
-  if (
-    event.key === "Enter" &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey
-  ) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    panel.insertChanged();
-  } else if (event.key === "Escape") {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    panel.cancel();
-  }
+  if (!event.isTrusted || event.isComposing || !panel?.isOpen()) return;
+  const isPlainEnter =
+    event.key === "Enter" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+  if (!isPlainEnter && event.key !== "Escape" && event.key !== "Tab") return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  panel.handleKey(event);
 }
 
 /** Tell the title guard in the page whether to keep the tab's title plain, to match the setting. */
 function followTitleSetting(): void {
   const signal: TitleGuardSignal = settings.plainTabTitles ? "on" : "off";
-  document.dispatchEvent(new CustomEvent(TITLE_GUARD_EVENT, { detail: signal }));
+  document.dispatchEvent(new CustomEvent(TITLE_GUARD_CHANNEL, { detail: signal }));
 }
 
 /** Start or stop restoring the originals in replies, to match the setting. */
@@ -240,8 +264,26 @@ function followRepliesSetting(): void {
   }
 }
 
-document.addEventListener("paste", onPaste, true);
+/** The events that carry keys or text out of a closed shadow root. */
+const TEXT_EVENTS = [
+  "keydown",
+  "keypress",
+  "keyup",
+  "beforeinput",
+  "input",
+  "compositionstart",
+  "compositionupdate",
+  "compositionend",
+  "copy",
+  "cut",
+  "paste",
+] as const;
+
+for (const eventName of TEXT_EVENTS) window.addEventListener(eventName, shieldPanel, true);
 window.addEventListener("keydown", onKeyDown, true);
+window.addEventListener("paste", onPaste, true);
+typingCheck.start();
+document.dispatchEvent(new CustomEvent(TITLE_GUARD_GREETING, { detail: TITLE_GUARD_CHANNEL }));
 
 chrome.storage.local
   .get(SETTINGS_KEY)

@@ -7,7 +7,7 @@
  * It reads nothing else and sends nothing anywhere.
  */
 import { plainTitleFor } from "./core/chat-trackers.ts";
-import { TITLE_GUARD_EVENT, type TitleGuardSignal } from "./core/title-guard-signal.ts";
+import { TITLE_GUARD_GREETING, type TitleGuardSignal } from "./core/title-guard-signal.ts";
 
 /** The title the tab shows while guarding. */
 const PLAIN_TITLE = plainTitleFor(location.host);
@@ -73,7 +73,8 @@ function watchTheHead(): void {
   rootObserver.observe(document.documentElement ?? document, { childList: true, subtree: true });
 }
 
-document.addEventListener(TITLE_GUARD_EVENT, (event) => {
+/** Guard the title or stop, as the content script says. */
+function followSignal(event: Event): void {
   const signal = (event as CustomEvent<TitleGuardSignal>).detail;
   if (signal === "off" && isGuarding) {
     isGuarding = false;
@@ -83,6 +84,12 @@ document.addEventListener(TITLE_GUARD_EVENT, (event) => {
     titleThePageWants = readTitle();
     writeTitle(PLAIN_TITLE);
   }
-});
+}
+
+document.addEventListener(
+  TITLE_GUARD_GREETING,
+  (event) => document.addEventListener(String((event as CustomEvent).detail), followSignal),
+  { once: true },
+);
 
 watchTheHead();
