@@ -84,7 +84,7 @@ function followsAFamilyWord(text: string, index: number): boolean {
 const AGE_LABEL_PATTERN = /\b(age|aged)\s*:?\s*(\d{1,2})\b/gi;
 
 /** An age as a word before a noun at a rung: "early-30s", "30-something"; "teenage"; "5-to-9-year-old". */
-function ageAdjective(age: number, rung: 1 | 2): string {
+export function ageAdjective(age: number, rung: 1 | 2): string {
   if (age < 13) {
     return rung === 1 ? `${ageBand(age, 1).replace(/ /g, "-")}-year-old` : "young";
   }
@@ -118,7 +118,7 @@ const MAN_WORDS =
   /\b(?:he|dad|father|husband|brother|son|uncle|grandpa|grandfather|boyfriend|nephew|him|man|boy|guy)\b/i;
 
 /** "my", "her", "his" or "their" for an age, from the words of its clause before it. */
-function pronounForAgeOf(before: string): string {
+export function pronounForAgeOf(before: string): string {
   const clause = before.split(/[.;!?,]/).pop() ?? before;
   if (WOMAN_WORDS.test(clause)) return "her";
   if (MAN_WORDS.test(clause)) return "his";
@@ -127,8 +127,12 @@ function pronounForAgeOf(before: string): string {
 }
 
 /** The span of an age at the end of "my wife is 32": the number alone, "in her early 30s". */
-function statedAgeSpan(match: RegExpExecArray, writtenAge: string, pronoun: string): DetectedSpan {
-  const age = Number(writtenAge);
+export function statedAgeSpan(
+  match: RegExpExecArray,
+  writtenAge: string,
+  pronoun: string,
+  age = Number(writtenAge),
+): DetectedSpan {
   const endIndex = match.index + match[0].length;
   const ladder = ([1, 2, 3] as const).map((rung) => {
     const band = ageBand(age, rung);

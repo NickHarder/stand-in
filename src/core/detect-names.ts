@@ -9,10 +9,10 @@
  */
 
 import { COMMON_SURNAMES } from "../data/common-surnames.ts";
-import { EXTRA_FIRST_NAME_ENTRIES } from "../data/extra-first-names.ts";
 import { TOOL_NAMES, WELL_KNOWN_NAMES } from "../data/well-known-names.ts";
-import { FIRST_NAME_ENTRIES } from "../data/word-lists.ts";
+import { lowerCaseNames, RELATION } from "./detect-lower-case-names.ts";
 import { isNotedCity, isTownOfSeveralWords, regionAndCountryNames } from "./detect-places.ts";
+import { firstNameFacts, inNameCase } from "./first-names.ts";
 import type { NameGender, StandInVault } from "./stand-ins.ts";
 import {
   TextMask,
@@ -23,15 +23,6 @@ import {
   wordTokensOf,
 } from "./text-tools.ts";
 import type { DetectedSpan } from "./types.ts";
-
-/** A first name's gender and whether it is also an ordinary word. */
-interface FirstNameFacts {
-  readonly gender: NameGender;
-  readonly isOrdinaryWord: boolean;
-}
-
-/** The first names, built on first use. */
-let firstNameIndex: Map<string, FirstNameFacts> | null = null;
 
 /** Words that are never a name, whatever the lists hold. */
 const NEVER_A_NAME = new Set([
@@ -89,46 +80,9 @@ const NEVER_A_NAME = new Set([
   "Case",
 ]);
 
-/** A name without its accents, as the lists write most: "Tomás" as "Tomas". */
-function withoutAccents(name: string): string {
-  return name.normalize("NFD").replace(/\p{M}/gu, "");
-}
-
-/** What the lists know of a first name, accents aside; nothing when it is not one. */
-function firstNameFacts(name: string): FirstNameFacts | undefined {
-  return firstNames().get(name) ?? firstNames().get(withoutAccents(name));
-}
-
-/** Whether a word is a first name and not a word besides. */
-export function isPlainFirstName(word: string): boolean {
-  return firstNameFacts(word)?.isOrdinaryWord === false;
-}
-
-/** Build the first-name index from the bundled lists. */
-function firstNames(): Map<string, FirstNameFacts> {
-  if (firstNameIndex) {
-    return firstNameIndex;
-  }
-  const index = new Map<string, FirstNameFacts>();
-  for (const entry of `${FIRST_NAME_ENTRIES} ${EXTRA_FIRST_NAME_ENTRIES}`.split(/\s+/)) {
-    const [name, code] = entry.split(":");
-    if (!name || !code) {
-      continue;
-    }
-    const gender = (code.charAt(0) as NameGender) || "n";
-    index.set(name, { gender, isOrdinaryWord: code.endsWith("*") });
-  }
-  firstNameIndex = index;
-  return index;
-}
-
 /** Titles before a surname. */
 const TITLE_PATTERN =
   /^(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Professor|Principal|Judge|Coach|Officer|Detective|Sgt|Capt|Rev|Father|Sister)\.?$/;
-
-/** A relative, a friend or somebody met through work or a tenancy. */
-const RELATION =
-  "wife|husband|partner|spouse|friend|best friend|son|daughter|kid|child|baby|boss|manager|coworker|co-worker|colleague|mom|mum|mother|dad|father|brother|sister|cousin|aunt|uncle|niece|nephew|grandma|grandpa|grandmother|grandfather|girlfriend|boyfriend|gf|bf|fianc[eé]e?|roommate|flatmate|housemate|neighbou?r|patient|student|teacher|tutor|therapist|landlord|landlady|ex|ex-wife|ex-husband|stepson|stepdaughter|supervisor";
 
 /** "my wife", "Sarah's brother," just before a name: whoever it is, it is a person. */
 const RELATION_CUE = new RegExp(
@@ -183,21 +137,6 @@ const NOT_A_PERSON_BEFORE =
 const SIGN_OFF_PATTERN =
   /(?:^|\n|[.!?]\s)[ \t]*(?:(?:best|kind|warm|many)\s+)?(?:regards|wishes|best|sincerely|yours(?: sincerely| faithfully| truly)?|thanks|thank you|many thanks|cheers|love)[,.!]?[ \t]*\n+[ \t]*$/i;
 
-/** "my name is sarah lee", "i'm beth": a name as typed in haste, in lower case. */
-const LOWER_CASE_INTRODUCTION_PATTERN =
-  /\b((?:my name is|my name['’]s)\s+)([a-z][\p{L}'’-]+)(?:\s+([a-z][\p{L}'’-]+))?|\b((?:i['’]?m|i am)\s+|(?:my|our)\s+(?:RELATION)\s+)([a-z][\p{L}'’-]+)/giu;
-
-/** Common first names that are also words, taken as names after "i'm" all the same. */
-const NAMES_THOUGH_WORDS: ReadonlySet<string> = new Set(
-  "nick mike matt tom rob john jack mark harry peter maria heather amber lily billy bobby carol sue will josh".split(
-    " ",
-  ),
-);
-
-/** Words that may follow a lower-case name and are no surname. */
-const NOT_A_LOWER_CASE_SURNAME =
-  /^(?:and|from|i|im|i'm|i’m|a|an|the|but|or|so|is|was|with|who|at|in|on|to|for|here|please|can|could|my|we|you|not|also)$/i;
-
 /** Small words inside a surname: "van der Berg", "de la Cruz", "bin Said". */
 const SURNAME_PARTICLE =
   /^(?:de|del|della|di|da|dos|das|du|la|le|van|von|der|den|ter|bin|ibn|al|el)$/;
@@ -220,11 +159,6 @@ function canBeSurname(token: WordToken | undefined): token is WordToken {
 /** Whether the text between two tokens is a single space (so they are one name). */
 function joinedBySpace(text: string, first: WordToken, second: WordToken): boolean {
   return text.slice(first.endIndex, second.startIndex) === " ";
-}
-
-/** A word with only its first letter a capital: "SARAH" and "sarah" as "Sarah". */
-function inNameCase(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 }
 
 /** Whether a name just found is a public figure's or a character's. */
@@ -450,19 +384,20 @@ export function detectNames(
     ) {
       const isATool = TOOL_NAMES.has(token.text);
       const isAPlace = placeNames.has(token.text.toLowerCase()) || isNotedCity(token.text);
-      const isAmbiguous = isAPlace || isATool || facts?.isOrdinaryWord === true;
+      const isLessCommon = facts?.isLessCommon === true;
+      const isAmbiguous = isAPlace || isATool || isLessCommon || facts?.isOrdinaryWord === true;
       const isAloneOnItsLine = /^\s*$/.test(before) && /^\s*(?:\n|$)/.test(after);
       const hasPersonCue =
         isSaidToBeAName ||
         PERSON_CUE.test(before) ||
         PERSON_CUE_AFTER.test(after) ||
         isAloneOnItsLine ||
-        (!isAPlace && !isATool && WEAK_PERSON_CUE.test(before));
+        (!isAPlace && !isATool && !(isLessCommon && isInCapitals) && WEAK_PERSON_CUE.test(before));
       const gender = facts?.gender ?? "n";
       const acceptsWithSurname =
         run !== null &&
         (!isAmbiguous ||
-          !token.opensSentence ||
+          (!token.opensSentence && !isLessCommon) ||
           hasPersonCue ||
           COMMON_SURNAMES.has(run.surname) ||
           run.wordCount > 2);
@@ -517,47 +452,4 @@ function surnameBeforeComma(
     textJustAfter(text, firstName.endIndex, 8),
   );
   return opensTheLine && endsTheLine ? previous : null;
-}
-
-/** Names people give in lower case: after "my name is", "i'm" and "my wife". */
-function lowerCaseNames(text: string, vault: StandInVault, claimed: TextMask): DetectedSpan[] {
-  const spans: DetectedSpan[] = [];
-  const pattern = new RegExp(
-    LOWER_CASE_INTRODUCTION_PATTERN.source.replace("RELATION", RELATION),
-    "giu",
-  );
-  for (const match of text.matchAll(pattern)) {
-    const firstName = match[2] ?? match[5] ?? "";
-    const facts = firstNameFacts(inNameCase(firstName));
-    if (firstName !== firstName.toLowerCase()) continue;
-    const endsTheClause = /^\s*(?:[,.!]|$|\n|and\b)/.test(
-      text.slice(match.index + match[0].length, match.index + match[0].length + 6),
-    );
-    const isJustAWord =
-      facts?.isOrdinaryWord === true &&
-      match[2] === undefined &&
-      !(NAMES_THOUGH_WORDS.has(firstName) && endsTheClause);
-    if (!facts || isJustAWord) continue;
-    const writtenSurname = match[3] ?? "";
-    const surname =
-      NOT_A_LOWER_CASE_SURNAME.test(writtenSurname) || /^[A-Z]/.test(writtenSurname)
-        ? ""
-        : writtenSurname;
-    const startIndex = match.index + (match[1] ?? match[4] ?? "").length;
-    const endIndex =
-      surname === ""
-        ? startIndex + firstName.length
-        : text.indexOf(surname, startIndex + firstName.length) + surname.length;
-    if (claimed.overlaps({ startIndex, endIndex })) continue;
-    const person = vault.standInForPerson(firstName, surname, facts.gender);
-    const standIn = [person.firstName, person.surname].filter((part) => part !== "").join(" ");
-    spans.push({
-      startIndex,
-      endIndex,
-      category: "name",
-      kind: "swapped",
-      ladder: [text.slice(startIndex, endIndex), standIn],
-    });
-  }
-  return spans;
 }

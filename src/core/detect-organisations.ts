@@ -10,8 +10,8 @@
  */
 import { KNOWN_EMPLOYERS } from "../data/employers.ts";
 import { KNOWN_SCHOOLS, TOP_TIER_FULL_NAMES } from "../data/institutions.ts";
-import { isPlainFirstName } from "./detect-names.ts";
-import { isNotedCity } from "./detect-places.ts";
+import { isNotedCity, regionAndCountryNames } from "./detect-places.ts";
+import { isPlainFirstName } from "./first-names.ts";
 import {
   textJustAfter,
   textJustBefore,
@@ -371,9 +371,36 @@ const EMPLOYER_PATTERN = new RegExp(
   "gu",
 );
 
+/** As above, by the names in lower case. */
+const SECTOR_BY_LOWER_CASE_NAME = new Map(
+  [...SECTOR_BY_NAME].map(([name, sector]) => [name.toLowerCase(), sector] as const),
+);
+
+/** Any large employer's name typed without capitals. */
+const LOWER_CASE_EMPLOYER_PATTERN = new RegExp(
+  `(?<![\\p{L}&])(?:${alternationOf([...SECTOR_BY_LOWER_CASE_NAME.keys()])})(?![\\p{L}&])`,
+  "gu",
+);
+
 /** "I work at Fernwood", "a job at Dell": a workplace by what is said of it, whatever its name. */
 const WORKPLACE_BY_PHRASE_PATTERN =
   /\b(?:work|works|worked|working|job|employed|interned|interning|internship|engineer|manager|analyst|developer|designer|consultant|accountant|director|paralegal|lawyer|attorney|assistant|barista|cashier|technician|recruiter|scientist|intern)\s+(?:at|for)\s+(?:the\s+)?([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
+
+/** The same where another language says it, or work ends or starts: "chez Decathlon", "laid off from". */
+const WORKPLACE_BY_OTHER_PHRASE_PATTERN =
+  /\b(?:(?:travaill\p{L}*|emploi|poste|stage|bosse) chez|(?:arbeite|arbeitet|gearbeitet|Job|Stelle|Praktikum|Ausbildung) bei|(?:trabajo|trabajaba) (?:en|para)|(?:lavoro|lavoravo) (?:da|per|presso)|(?:laid off|let go|fired) (?:from|by)|(?:job )?offer from|interview(?:ing|ed)? (?:at|with)|(?:drives?|cooks?|cleans?|freelanced?|temps) (?:for|at)) ([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
+
+/** "i work at target": a large employer in lower case, only where work is said outright. */
+const LOWER_CASE_WORKPLACE_BEFORE =
+  /\b(?:work|works|worked|working|job|shift|employed|interned|interning|internship|interview(?:ing|ed)?|engineer|manager|analyst|developer|designer|consultant|accountant|cashier|recruiter|offer|laid off|fired)\s+(?:at|for|with|from)\s+$/i;
+
+/** "goes to Stuyvesant", "studies nursing at Marquette": a school by what is said of it. */
+const SCHOOL_BY_PHRASE_PATTERN =
+  /\b(?:(?:goes|go|went|going) to|got into|(?:accepted|admitted|transferred) (?:to|into|at)|enrolled (?:at|in)|(?:study|studies|studied|studying)(?: \p{L}+){0,3} at|(?:freshman|sophomore|junior|senior|student|degree|PhD|master['’]?s|bachelor['’]?s) (?:at|from)|graduated from) ([A-Z][\p{L}'’-]+(?: [A-Z][\p{L}'’-]+)?)/gu;
+
+/** What says that a school is meant, where the phrase alone does not. */
+const SCHOOL_LIFE =
+  /\b(?:exams?|homework|grades?|\d+th grade|class(?:es|mates?)?|semester|tuition|school|teachers?|freshman|sophomore|SATs?|GCSEs?|A-levels|dorms?|campus|major|degree|principal|PTA)\b/i;
 
 /** "our Chicago office": which office narrows down who is writing. */
 const OFFICE_PATTERN = /\b(?:my|our|their) ([A-Z][\p{L}]+(?: [A-Z][\p{L}]+)?) office\b/gu;
@@ -465,6 +492,28 @@ function detectEmployers(text: string): DetectedSpan[] {
     const startIndex = match.index + match[0].length - written.length;
     spans.push(employerSpan(text, startIndex, written, [written, "a company"]));
   }
+  for (const match of text.matchAll(WORKPLACE_BY_OTHER_PHRASE_PATTERN)) {
+    const written = match[1] ?? "";
+    const firstWord = written.split(" ")[0] ?? "";
+    if (NOT_A_NAME_WORD.test(firstWord) || NOT_A_COMPANY.test(firstWord)) continue;
+    if (isPlainFirstName(firstWord) || isAPlaceName(written)) continue;
+    const startIndex = match.index + match[0].length - written.length;
+    const ladder = employerLadder(written, SECTOR_BY_NAME.get(written) ?? null);
+    const isInEnglish = /\b(?:from|by|at|for|with) $/.test(text.slice(0, startIndex).slice(-6));
+    spans.push(
+      employerSpan(text, startIndex, written, isInEnglish ? ladder : [written, "[company]"]),
+    );
+  }
+  for (const match of text.matchAll(LOWER_CASE_EMPLOYER_PATTERN)) {
+    const isAWorkplace = LOWER_CASE_WORKPLACE_BEFORE.test(textJustBefore(text, match.index, 30));
+    const endsTheClause =
+      /^(?:\s*(?:[.,;!?)\n]|$)|\s+(?:and|but|as|in|for|since|so|full|part)\b)/.test(
+        textJustAfter(text, match.index + match[0].length, 8),
+      );
+    if (!isAWorkplace || !endsTheClause) continue;
+    const sector = SECTOR_BY_LOWER_CASE_NAME.get(match[0]) ?? null;
+    spans.push(employerSpan(text, match.index, match[0], employerLadder(match[0], sector)));
+  }
   for (const match of text.matchAll(NAMED_BUSINESS_PATTERN)) {
     const written = match[1] ?? "";
     const startIndex = match.index + match[0].length - written.length;
@@ -485,6 +534,37 @@ function detectEmployers(text: string): DetectedSpan[] {
   return spans;
 }
 
+/** Whether a name is a region's, a country's or a well-known city's. */
+function isAPlaceName(name: string): boolean {
+  return regionAndCountryNames().has(name.toLowerCase()) || isNotedCity(name);
+}
+
+/** Find the schools named only by what is said of them: "she studies nursing at Marquette". */
+function detectSchoolsByPhrase(text: string): DetectedSpan[] {
+  const spans: DetectedSpan[] = [];
+  for (const match of text.matchAll(SCHOOL_BY_PHRASE_PATTERN)) {
+    const written = match[1] ?? "";
+    const firstWord = written.split(" ")[0] ?? "";
+    const isSureOfASchool = /^(?:stud|enrolled|graduated|freshman|sophomore|degree|PhD)/.test(
+      match[0],
+    );
+    if (!isSureOfASchool && !SCHOOL_LIFE.test(text.replace(match[0], ""))) continue;
+    if (NOT_A_NAME_WORD.test(firstWord) || NOT_A_COMPANY.test(firstWord)) continue;
+    if (SCHOOL_KEYWORDS.test(firstWord) || /^(?:Church|College|Mass|Bed)$/.test(firstWord))
+      continue;
+    if (isPlainFirstName(firstWord) || isAPlaceName(written)) continue;
+    const startIndex = match.index + match[0].length - written.length;
+    spans.push({
+      startIndex,
+      endIndex: startIndex + written.length,
+      category: "school",
+      kind: "generalised",
+      ladder: [written, "a school"],
+    });
+  }
+  return spans;
+}
+
 /** Find the schools and employers in a text. */
 export function detectOrganisations(text: string): DetectedSpan[] {
   const tokens = wordTokensOf(text);
@@ -492,6 +572,7 @@ export function detectOrganisations(text: string): DetectedSpan[] {
     ...detectWrittenOutSchools(text, tokens),
     ...detectSchoolsWithoutTheWord(text),
     ...detectShortNamedSchools(text),
+    ...detectSchoolsByPhrase(text),
     ...detectEmployers(text),
   ];
 }

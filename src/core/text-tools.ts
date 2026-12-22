@@ -91,7 +91,7 @@ export function sentenceAround(text: string, index: number): { start: number; en
 
 /** Words that open a question or a request when a sentence starts with them. */
 const QUESTION_OPENERS =
-  /^\s*(?:what|where|when|which|who|how|why|can|could|should|would|will|is|are|do|does|did|any|recommend|suggest|find|list|tell me|write|draft|help me|plan|compare|prepare|create|make)\b/i;
+  /^\s*(?:please\s+)?(?:give|show me|name (?:a|an|the|some|one|two|three|four|five|ten|\d+)|what|where|when|which|who|how|why|can|could|should|would|will|is|are|do|does|did|any|recommend|suggest|find|list|tell me|write|draft|help me|plan|compare|prepare|create|make)\b/i;
 
 /** Whether the sentence a position is in asks something or asks for something. */
 export function isInQuestion(text: string, index: number): boolean {

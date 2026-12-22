@@ -349,6 +349,14 @@ export function detectIdentifiers(text: string, vault: StandInVault): DetectedSp
   return spans;
 }
 
+/** "at 4th and Main", "corner of Broadway and 42nd": two streets that cross, one by its number. */
+const STREET_CORNER_PATTERN =
+  /\b(?:at|on|near|off|by|corner of|between)\s+(?:the corner of\s+)?(\d{1,3}(?:st|nd|rd|th) (?:and|&) [A-Z][a-z]+|[A-Z][a-z]+ (?:and|&) \d{1,3}(?:st|nd|rd|th))\b(?! (?:century|centuries|grade|graders|place))/g;
+
+/** A month or a day of the week, which has ordinals beside it too: "on 4th and May". */
+const MONTH_OR_DAY =
+  /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)\b/;
+
 /** Find street lines and postcodes, which are generalised away. */
 function detectAddressParts(text: string): DetectedSpan[] {
   const spans: DetectedSpan[] = [];
@@ -375,6 +383,18 @@ function detectAddressParts(text: string): DetectedSpan[] {
         ladder: [match[0], "[street address]"],
       });
     }
+  }
+  for (const match of text.matchAll(STREET_CORNER_PATTERN)) {
+    const written = match[1] ?? "";
+    if (MONTH_OR_DAY.test(written)) continue;
+    const startIndex = match.index + match[0].length - written.length;
+    spans.push({
+      startIndex,
+      endIndex: startIndex + written.length,
+      category: "street-address",
+      kind: "generalised",
+      ladder: [written, "[street corner]"],
+    });
   }
   for (const match of text.matchAll(STATE_AND_ZIP_PATTERN)) {
     const stateCode = match[1] ?? "";
