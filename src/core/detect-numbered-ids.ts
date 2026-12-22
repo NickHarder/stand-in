@@ -220,7 +220,7 @@ const MBI_BODY = [
 
 /** What a file kept on a person is called, before its number. */
 const PERSONAL_RECORD =
-  "case|claim|policy|member(?:ship)?|patient|medical record|student|employee|booking|confirmation|reservation|frequent flyer|visa|application";
+  "case|claim|policy|member(?:ship)?|patient|medical record|student|employee|booking|confirmation|reservation|frequent flyer|visa|green card|alien(?: registration)?|application";
 
 /** "@sarah_lee92": a handle that opens with a first name and goes on. */
 function isPersonalHandle(match: string): boolean {

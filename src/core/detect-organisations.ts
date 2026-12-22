@@ -341,7 +341,7 @@ const WORKPLACE_AFTER =
 
 /** Words near an employer's name that say the text is about work. */
 const WORK_CUE =
-  /\b(?:work|works|worked|working|job|jobs|employ\w*|intern\w*|join\w*|offer|hired|career|position|role|engineer|manager|analyst|developer|designer|consultant|nurse|lawyer|associate|accountant|team|boss|colleague|coworker|co-worker|salary|promotion|recruiter|interview\w*|quit|laid off|layoffs?|onboarding|contract|staff|employee|lead|ex|formerly|doctor|dr|psychiatrist|therapist|surgeon|dentist|paralegal|attorney)\b/i;
+  /\b(?:work|works|worked|working|job|jobs|employ\w*|intern\w*|join\w*|offer|hired|career|position|role|engineer|manager|analyst|developer|designer|consultant|nurse|lawyer|associate|accountant|team|boss|colleague|coworker|co-worker|salary|promotion|recruiter|interview\w*|quit|fired|supervisor|laid off|layoffs?|onboarding|contract|staff|employee|lead|ex|formerly|doctor|dr|psychiatrist|therapist|surgeon|dentist|paralegal|attorney)\b/i;
 
 /** "at Acme Inc", "for Northwind Traders LLC". */
 const COMPANY_SUFFIX_PATTERN =

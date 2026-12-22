@@ -210,6 +210,8 @@ describe("details in profiles, families and forms", () => {
     ["I'm at Penn State.", "I'm at a university."],
     ["My car's VIN is 1HGCM82633A004352.", "My car's VIN is [VIN]."],
     ["license plate is 7ABC123", "license plate is [license plate]"],
+    ["my alien number is A123-456-789", "my alien number is [reference number]"],
+    ["I was fired from Target yesterday", "I was fired from a large retailer yesterday"],
     ["my username is sarahlee92", "my username is [user name]"],
   ])("%j", (text, expected) => {
     expect(rewritten(text)).toBe(expected);
