@@ -55,8 +55,9 @@ identifying details are replaced or generalised before the message is sent.
   request; Chrome applies the rules. The setting turns the rule set off.
 - **activeTab**: lets the popup ask Chrome how many requests the rules blocked on the tab the
   person opened it on.
-- **Host access to chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com and
-  www.perplexity.ai** (through the content script's matches): to hold a paste into the chat's
+- **Host access to chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com,
+  copilot.com and www.perplexity.ai** (through the content script's matches; Microsoft is moving
+  Copilot from the first of its two addresses to the second): to hold a paste into the chat's
   message box, mark details as the person types and hold a message that still has them when it
   is sent, rewrite it in the page, and put the chosen text in, and, from a small script in the
   page's own world, keep the tab's title to the site's name. No other site.

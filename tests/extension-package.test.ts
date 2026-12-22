@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { CHAT_TRACKER_RULESET_ID } from "../src/core/chat-trackers.ts";
 import { DEFAULT_SETTINGS, modeForSite, settingsFrom, withSiteMode } from "../src/settings.ts";
-import { CHAT_SITES, chatSiteOf } from "../src/sites.ts";
+import { CHAT_SITE_NAMES, CHAT_SITES, chatSiteOf } from "../src/sites.ts";
 
 /** The source folder. */
 const SOURCE_FOLDER = join(import.meta.dirname, "..", "src");
@@ -109,6 +109,9 @@ describe("the settings", () => {
 
   it("know a chat site by its address", () => {
     expect(chatSiteOf("https://gemini.google.com/app/123")?.name).toBe("Gemini");
+    expect(chatSiteOf("https://copilot.microsoft.com/chats/1")?.name).toBe("Copilot");
+    expect(chatSiteOf("https://copilot.com/")?.name).toBe("Copilot");
+    expect(CHAT_SITE_NAMES).toEqual(["ChatGPT", "Claude", "Gemini", "Copilot", "Perplexity"]);
     expect(chatSiteOf("https://example.com/")).toBeUndefined();
     expect(chatSiteOf("not a url")).toBeUndefined();
   });

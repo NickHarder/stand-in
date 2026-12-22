@@ -25,7 +25,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { CHAT_SITES } from "../src/sites.ts";
+import { CHAT_SITE_NAMES } from "../src/sites.ts";
 import { beatSeconds, type MusicPlan, promoMusicWav } from "./promo-music.ts";
 import { DEMO_DETAILS, DEMO_PASTE, type PictureBox, takePromoShots } from "./promo-shots.ts";
 import {
@@ -71,8 +71,7 @@ const ACCENT_COLOR = "#5b2a6e";
 const BRIGHT_ACCENT_COLOR = "#c9a3e6";
 
 /** The chats Stand-In works on, by the names people know, as one line: "A, B and C". */
-const SITE_NAMES = CHAT_SITES.map((site) => site.name);
-const SITES_LINE = `${SITE_NAMES.slice(0, -1).join(", ")} and ${SITE_NAMES.at(-1) ?? ""}`;
+const SITES_LINE = `${CHAT_SITE_NAMES.slice(0, -1).join(", ")} and ${CHAT_SITE_NAMES.at(-1) ?? ""}`;
 
 /** A PNG or SVG as a data address, for an `<img>`. */
 function dataAddressOf(bytes: Buffer, mimeType: string): string {
