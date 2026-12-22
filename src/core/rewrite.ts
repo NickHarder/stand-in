@@ -14,6 +14,7 @@
  */
 import { type CustomTerm, detectCustomTerms } from "./custom-terms.ts";
 import { detectAges, detectDates, isOwnBirthDate } from "./detect-ages-and-dates.ts";
+import { detectAgesInWords } from "./detect-ages-in-words.ts";
 import { detectIdentifiers } from "./detect-identifiers.ts";
 import { detectNames, isWellKnownName } from "./detect-names.ts";
 import { detectNumberedIds } from "./detect-numbered-ids.ts";
@@ -238,6 +239,7 @@ export function findChanges(text: string, options: RewriteOptions = {}): Change[
       ...detectNumberedIds(text, vault),
       ...detectDates(text),
       ...detectAges(text),
+      ...detectAgesInWords(text),
       ...detectOrganisations(text),
       ...detectPlaces(text),
     ],

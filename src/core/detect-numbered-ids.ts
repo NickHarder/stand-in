@@ -10,7 +10,7 @@
  * takes a match only when one of its context words stands just before it or just after it, on the
  * same line. Everything runs in the page's memory, as Presidio's rules do on a server.
  */
-import { isPlainFirstName } from "./detect-names.ts";
+import { isPlainFirstName } from "./first-names.ts";
 import { sha256 } from "./sha256.ts";
 import type { StandInVault } from "./stand-ins.ts";
 import type { DetailCategory, DetectedSpan } from "./types.ts";
