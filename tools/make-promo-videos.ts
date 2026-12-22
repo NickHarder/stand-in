@@ -334,7 +334,7 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
     ${caption("details-question", "You\u2019re about to tell a chatbot all this.")}
     ${caption("details-count", `${shots.detailBoxesOnPage.length} details about you. One question.`)}
     ${boxHtml("details", layout, true)}
-    <div class="at centered sub pop" id="details-sub" style="top:${boxBottom + 28}px">Your name, age, town, your son\u2019s name and age, your email and phone.</div>
+    <div class="at centered sub pop" id="details-sub" style="top:${boxBottom + 28}px">Names, ages, your town, your email and phone.</div>
   </div>
 
   ${
