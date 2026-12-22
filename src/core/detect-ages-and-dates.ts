@@ -51,7 +51,7 @@ const AGE_OF_FAMILY_PATTERN =
 
 /** "she's 32", "he is 8,": an age, or a number too bare to be anything else. */
 const AGE_OF_SOMEONE_PATTERN =
-  /\b(she|he)(['’]s|\s+is|\s+just turned|\s+turned)\s+(\d{1,2})(?=\s*(?:[.,;!?)]|$|and\b|but\b|with\b|so\b|now\b))/gim;
+  /\b(she|he)(['’]?s|\s+is|\s+just turned|\s+turned)\s+(\d{1,2})(?=\s*(?:[.,;!?)]|$|and\b|but\b|with\b|so\b|now\b|i['’]?m\b))/gim;
 
 /** "a 34-year-old nurse". */
 const YEAR_OLD_ADJECTIVE_PATTERN = /\b(an?\s+)?(\d{1,2})[-\s](?:years?|yrs?)[-\s]old\b/gi;
@@ -144,6 +144,34 @@ function statedAgeSpan(match: RegExpExecArray, writtenAge: string, pronoun: stri
   };
 }
 
+/** "38 yo", "45 y/o". */
+const YEARS_OLD_SHORT_PATTERN = /(?<![\w$£€.])(\d{1,2})\s?(?:yo|y\/o|y\.o\.)(?![\w'’])/gi;
+
+/** An age as other languages tell it: "j'ai 45 ans", "ich bin 45 Jahre alt", "tengo 45 años". */
+const AGE_IN_OTHER_LANGUAGES_PATTERN =
+  /\b(?:j['’]ai|ich bin|tengo|ho|tenho)\s+(\d{1,2})(?=\s+(?:ans|Jahre alt|años|anni|anos)\b)/giu;
+
+/** "two kids, 3 and 7", "twins (Ella and Noah, 6)": ages after the children they belong to. */
+const CHILDREN_AGES_PATTERN =
+  /\b(?:kids|children|sons|daughters|boys|girls|twins)\b[^.!?\n\d]{0,30}[,(] ?(?:aged? |ages )?(\d{1,2})(?:,? (?:and|&) (\d{1,2}))?(?=\s*(?:[.,;)!?]|$))/gi;
+
+/** A number alone that is an age, as a band: in words, or in digits where the text is not English. */
+function bareAgeSpan(startIndex: number, written: string, isInDigits: boolean): DetectedSpan {
+  const age = Number(written);
+  const fiveYears = Math.floor(age / 5) * 5;
+  const tenYears = Math.floor(age / 10) * 10;
+  const bands = isInDigits
+    ? [`${fiveYears}-${fiveYears + 4}`, `${tenYears}-${tenYears + 9}`]
+    : [ageBand(age, 1), ageBand(age, 2)];
+  return {
+    startIndex,
+    endIndex: startIndex + written.length,
+    category: "age",
+    kind: "generalised",
+    ladder: [written, ...bands],
+  };
+}
+
 /** Find the ages in a text. */
 export function detectAges(text: string): DetectedSpan[] {
   const spans: DetectedSpan[] = [];
@@ -177,6 +205,10 @@ export function detectAges(text: string): DetectedSpan[] {
   for (const match of text.matchAll(YEARS_OLD_PATTERN)) {
     const age = Number(match[1]);
     const before = textJustBefore(text, match.index, 16);
+    const isBeforeItsNoun =
+      /year\s*old$/i.test(match[0]) &&
+      /^ [a-z]/.test(textJustAfter(text, match.index + match[0].length, 2));
+    if (isBeforeItsNoun) continue;
     if (/\b(?:I'?m|I am|turned|be)\s*$/i.test(before) || /-$/.test(before)) {
       continue;
     }
@@ -195,6 +227,28 @@ export function detectAges(text: string): DetectedSpan[] {
       kind: "generalised",
       ladder: [match[0], ...ladder],
     });
+  }
+  for (const match of text.matchAll(YEARS_OLD_SHORT_PATTERN)) {
+    const age = Number(match[1]);
+    spans.push({
+      startIndex: match.index,
+      endIndex: match.index + match[0].length,
+      category: "age",
+      kind: "generalised",
+      ladder: [match[0], ageAdjective(age, 1), ageAdjective(age, 2)],
+    });
+  }
+  for (const match of text.matchAll(AGE_IN_OTHER_LANGUAGES_PATTERN)) {
+    const written = match[1] ?? "";
+    spans.push(bareAgeSpan(match.index + match[0].length - written.length, written, true));
+  }
+  for (const match of text.matchAll(CHILDREN_AGES_PATTERN)) {
+    const last = match[2] ?? "";
+    const first = match[1] ?? "";
+    const firstIndex = match.index + match[0].search(/\d/);
+    spans.push(bareAgeSpan(firstIndex, first, false));
+    if (last !== "")
+      spans.push(bareAgeSpan(match.index + match[0].length - last.length, last, false));
   }
   for (const match of text.matchAll(AGE_OF_FAMILY_PATTERN)) {
     const relative = match[2] ?? "";
@@ -323,6 +377,13 @@ export function yearBand(year: number, rung: 1 | 2): string {
 /** Words before a date that make it a birth date. */
 const BIRTH_CONTEXT =
   /\b(?:born|birthday|birth date|date of birth|DOB|d\.o\.b\.?)\s*(?:is|was|:)?\s*$/i;
+
+/** Whether a detail is the writer's own birth date: "my DOB is", "I was born on", "DOB:". */
+export function isOwnBirthDate(text: string, startIndex: number): boolean {
+  return /(?:\bmy\s+(?:birthday|birth date|date of birth|DOB)(?:\s+is|\s*:)?|\bI was born(?: on)?|(?:^|\n)\s*(?:DOB|date of birth)\s*:?)\s*$/i.test(
+    textJustBefore(text, startIndex, 30),
+  );
+}
 
 /** "March 14, 1987", "Mar 14th 1987". */
 const MONTH_DAY_YEAR_PATTERN = new RegExp(

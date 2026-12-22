@@ -57,6 +57,8 @@ export const WELL_KNOWN_NAMES: ReadonlySet<string> = new Set(
     "Stephen Colbert|Jimmy Fallon|David Attenborough|Jordan Peterson|Kim Kardashian|Kylie Jenner|Dave Ramsey",
     "Gordon Ramsay|Julia Child|Jamie Oliver|Martha Stewart|Anthony Bourdain|Nigella Lawson|Ina Garten",
     // Characters.
+    "Mrs Dalloway|Mr Darcy|Mr Bennet|Mrs Bennet|Mr Rochester|Dr Watson|Dr Jekyll|Mr Hyde|Mr Bean|Miss Marple|Mrs Doubtfire|Dr Strange|Dr Seuss|Dr Phil|Dr Pepper",
+    "Edmund Hillary|Ernest Shackleton|Roald Amundsen|Amelia Earhart|Jacques Cousteau",
     "Sherlock Holmes|John Watson|Harry Potter|Hermione Granger|Ron Weasley|Albus Dumbledore|Severus Snape",
     "Draco Malfoy|Luke Skywalker|Darth Vader|Han Solo|Princess Leia|James Bond|Indiana Jones|Tony Stark",
     "Peter Parker|Bruce Wayne|Clark Kent|Steve Rogers|Austin Powers|Homer Simpson|Bart Simpson|Ted Lasso",

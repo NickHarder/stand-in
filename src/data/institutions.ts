@@ -34,6 +34,7 @@ export const KNOWN_SCHOOLS: readonly KnownSchool[] = [
   { names: ["Northwestern"], isTopTier: true, needsSchoolContext: true },
   { names: ["Duke"], isTopTier: true, needsSchoolContext: true },
   { names: ["Cornell"], isTopTier: true, needsSchoolContext: false },
+  { names: ["Penn State", "Pennsylvania State"], isTopTier: false, needsSchoolContext: false },
   { names: ["Brown"], isTopTier: true, needsSchoolContext: true },
   { names: ["Dartmouth"], isTopTier: true, needsSchoolContext: true },
   { names: ["Berkeley", "UC Berkeley", "Cal"], isTopTier: true, needsSchoolContext: true },

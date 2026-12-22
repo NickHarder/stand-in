@@ -422,7 +422,9 @@ export class PreviewPanel {
     for (const change of [...this.changes].sort(
       (first, second) => first.startIndex - second.startIndex,
     )) {
-      block.append(this.originalText.slice(copiedUpTo, change.startIndex));
+      const between = this.originalText.slice(copiedUpTo, change.startIndex);
+      const opening = /[(["“'‘]*$/.exec(between)?.[0] ?? "";
+      block.append(between.slice(0, between.length - opening.length));
       const isOn = change.level > 0;
       const shown = isOn ? (change.ladder[change.level] ?? "") : change.original;
       const mark = makeElement(document, "button", {
@@ -437,8 +439,12 @@ export class PreviewPanel {
         },
         onClick: () => this.toggle(change.changeId),
       });
-      block.append(mark);
-      copiedUpTo = change.endIndex;
+      // A line may break beside a button, so a bracket or a comma is held to the mark it belongs to.
+      const closing = /^[)\]"”'’.,;:!?]*/.exec(this.originalText.slice(change.endIndex))?.[0] ?? "";
+      const held = makeElement(document, "span", { className: "held" });
+      held.append(opening, mark, closing);
+      block.append(held);
+      copiedUpTo = change.endIndex + closing.length;
     }
     block.append(this.originalText.slice(copiedUpTo));
     return block;

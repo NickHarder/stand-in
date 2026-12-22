@@ -14,9 +14,11 @@ Swaps your name, age and contact details for stand-ins before a chatbot sees the
 
 - Holds a paste into ChatGPT, Claude, Gemini, Copilot or Perplexity and shows what it will change first.
 - Marks the same details as you type, and checks a typed message before it is sent.
-- Swaps names for Jane Doe and others, and emails, phone numbers, card, ID, tax, health and bank numbers for example ones.
+- Swaps names for Jane Doe and others, emails and phone numbers for example ones, and passwords,
+  keys, card, ID, health and bank numbers for labels like [card number].
 - Widens the details that point to you: a town to its region, a school to its kind, an age to a range.
-- Keeps what your question is about, and leaves code alone apart from keys and contact details.
+- Keeps what your question is about and well-known names, and leaves code alone apart from keys,
+  passwords and contact details.
 - Lets you keep any change as written, say more or less, or paste the original, in one click.
 - Hides the words on your own private list every time: an unusual name, a condition, a workplace.
   Select one on any page and right-click to add it.
@@ -26,7 +28,8 @@ Swaps your name, age and contact details for stand-ins before a chatbot sees the
 
 Stand-In reads only what you paste or type into those chats' message boxes, and rewrites it in your browser. It has no
 server, makes no network requests and keeps nothing but its settings. Detection is rules and lists,
-so it can miss things; read the preview before you send. Nothing leaves your browser.
+so it can miss things; read the preview before you send. What you type is in the site's own box as
+you type it; Stand-In changes it before the message is sent. Nothing leaves your browser.
 
 ## Category
 
@@ -86,11 +89,11 @@ tools/make-store-images.ts` and `node tools/make-promo-videos.ts` after `npm run
 | `store/images/screenshot-1-effect.png` | "You're about to tell a chatbot all this." The message box, enlarged, its eight details lit. |
 | `store/images/screenshot-2-before-after.png` | "The question stays. You don't." The message box without and with Stand-In. |
 | `store/images/screenshot-3-popup.png` | "Choose how much it asks, chat by chat." The popup. |
-| `store/images/screenshot-4-control.png` | "Keep any detail, or say even less." The panel with one change kept and one made vaguer. |
-| `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The welcome page. |
+| `store/images/screenshot-4-control.png` | "Keep any detail, or say even less." The panel's message and first four rows, one detail kept and one made vaguer. |
+| `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The icon and four facts: no account, no network requests, the rules run in the browser, only the settings are kept. |
 | `store/images/promo-tile-440x280.png` | Small promo tile: icon and name, full bleed in plum, as Chrome asks for saturated tiles. |
-| `store/images/marquee-tile-1400x560.png` | Marquee tile, in plum: icon, name, "An extension by Nick Harder" and the panel. |
-| `store/promo-trailer.mp4` | 40 seconds, 1920x1080, with music, for the listing's YouTube video: it opens on a message about to go to a chatbot, its eight details lit one by one, then the family's subtract blade cuts the message in two and the version with stand-ins flies in; a later scene types the message instead and shows the live marks and their count ("The question stays. You don't."). |
+| `store/images/marquee-tile-1400x560.png` | Marquee tile, in plum: icon, name, "An extension by Nick Harder" and the panel's message and first four rows. |
+| `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music, for the listing's YouTube video: a message about to go to a chatbot, its eight details lit one by one; the blade cuts it in two and the version with stand-ins flies in ("The question stays. You don't."); the panel, close up; the marks while typing; the popup; the end card. |
 | `store/promo-video.mp4` | 15 seconds, 1280x720, with music, for X and LinkedIn. |
 | `store/promo-short.mp4` | The same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok. |
 

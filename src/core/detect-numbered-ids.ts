@@ -10,6 +10,7 @@
  * takes a match only when one of its context words stands just before it or just after it, on the
  * same line. Everything runs in the page's memory, as Presidio's rules do on a server.
  */
+import { isPlainFirstName } from "./detect-names.ts";
 import { sha256 } from "./sha256.ts";
 import type { StandInVault } from "./stand-ins.ts";
 import type { DetailCategory, DetectedSpan } from "./types.ts";
@@ -217,6 +218,16 @@ const MBI_BODY = [
   `${MBI_LETTER}${MBI_LETTER}[0-9][0-9]`,
 ];
 
+/** What a file kept on a person is called, before its number. */
+const PERSONAL_RECORD =
+  "case|claim|policy|member(?:ship)?|patient|medical record|student|employee|booking|confirmation|reservation|frequent flyer|visa|green card|alien(?: registration)?|application";
+
+/** "@sarah_lee92": a handle that opens with a first name and goes on. */
+function isPersonalHandle(match: string): boolean {
+  const firstPart = /^@([a-z]{3,})(?=[_.\d])/i.exec(match)?.[1]?.toLowerCase() ?? "";
+  return isPlainFirstName(firstPart.charAt(0).toUpperCase() + firstPart.slice(1));
+}
+
 /** The recognizers, the more particular first: where two match one stretch, the first wins. */
 const RECOGNIZERS: readonly NumberedIdRecognizer[] = [
   {
@@ -378,6 +389,39 @@ const RECOGNIZERS: readonly NumberedIdRecognizer[] = [
       /(?<![\w.@-])(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in\/[\w%-]+|facebook\.com\/(?!(?:groups|events|watch|marketplace|sharer|share|help|policies|business|pages|photo|reel|login)\b)[\w.]+|(?:instagram|threads)\.com\/(?!(?:p|reel|reels|explore|stories|accounts|about)\b)@?[\w.]+|(?:x|twitter)\.com\/(?!(?:i|home|search|intent|share|explore|hashtag|settings|login)\b)\w+|tiktok\.com\/@[\w.]+|github\.com\/(?!(?:features|pricing|about|login|join|explore|topics|marketplace|settings)\b)[\w-]+(?![\w/-]))\/?/gi,
     contextWords: [],
     needsContext: false,
+  },
+  {
+    label: "VIN",
+    category: "device-id",
+    pattern: /\b(?=[A-Z\d]*\d)[A-HJ-NPR-Z\d]{17}\b/g,
+    contextWords: ["vin", "vehicle", "car", "chassis"],
+    needsContext: true,
+  },
+  {
+    label: "license plate",
+    category: "device-id",
+    pattern:
+      /(?<=\b(?:licen[cs]e plate|number plate|registration plate|plate number)(?: number)?(?: is|:)? )(?=[A-Z -]*\d)[A-Z\d]{2,4}[ -]?[A-Z\d]{2,4}\b/g,
+    contextWords: [],
+    needsContext: false,
+  },
+  {
+    label: "reference number",
+    category: "government-id",
+    pattern: new RegExp(
+      `(?<=\\b(?:(?:${PERSONAL_RECORD})\\s(?:number|no\\.?|id|ref(?:erence)?|code)|MRN|PNR)(?:\\s(?:is|was)|:|\\s#)?\\s#?)(?=[A-Z\\d-]*\\d)[A-Z\\d][A-Z\\d-]{3,18}[A-Z\\d]\\b`,
+      "gi",
+    ),
+    contextWords: [],
+    needsContext: false,
+  },
+  {
+    label: "user name",
+    category: "profile-link",
+    pattern: /(?<![\w./@])@[a-z]\w*(?:\.\w+)*/gi,
+    contextWords: [],
+    needsContext: false,
+    isValid: isPersonalHandle,
   },
   {
     label: "user name",
