@@ -35,7 +35,7 @@
         "https://copilot.microsoft.com/*",
         "https://www.perplexity.ai/*"
       ],
-      "js": ["content-script.js"],
+      "js": ["word-lists.js", "content-script.js"],
       "run_at": "document_start",
       "all_frames": false
     }

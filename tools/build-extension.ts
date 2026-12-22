@@ -2,6 +2,7 @@
  * Build the extension into `dist/`, the folder Chrome loads unpacked and the end-to-end test runs:
  *
  * - `manifest.json`, copied from `src/`;
+ * - `word-lists.js`, the places and first names, shared by the content script and the welcome page;
  * - `content-script.js`, `title-guard.js`, `background.js`, `popup.js`, `options.js` and `welcome.js`, each bundled
  *   into one classic script (a content script declared in the manifest cannot import);
  * - the pages (`popup.html`, `options.html`, `welcome.html`, `privacy.html`) and their
@@ -12,7 +13,7 @@
  * Run: `node tools/build-extension.ts` (or `npm run build`).
  */
 import { copyFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { rolldown } from "rolldown";
 
@@ -29,6 +30,7 @@ export const BUILT_EXTENSION_FOLDER = join(REPOSITORY_ROOT, "dist");
 
 /** The scripts to bundle, by entry. */
 const SCRIPT_ENTRIES = [
+  "data/word-lists",
   "content-script",
   "title-guard",
   "background",
@@ -47,13 +49,26 @@ const COPIED_FILES = [
   "page-style.css",
 ] as const;
 
-/** Bundle one entry of `src/` into one classic script in `dist/`. */
+/** The module of the large lists, and the global the scripts that share it read it from. */
+const WORD_LISTS_MODULE = join(SOURCE_FOLDER, "data/word-lists.ts");
+const WORD_LISTS_GLOBAL = "standInWordLists";
+
+/**
+ * Bundle one entry of `src/` into one classic script in `dist/`. The large lists are left out of
+ * every script but their own, which the manifest and the welcome page load first.
+ */
 async function bundleScript(entryName: string): Promise<void> {
-  const bundle = await rolldown({ input: join(SOURCE_FOLDER, `${entryName}.ts`) });
+  const input = join(SOURCE_FOLDER, `${entryName}.ts`);
+  const bundle = await rolldown({
+    input,
+    external: (id) => input !== WORD_LISTS_MODULE && id.endsWith("data/word-lists.ts"),
+  });
   try {
     await bundle.write({
-      file: join(BUILT_EXTENSION_FOLDER, `${entryName}.js`),
+      file: join(BUILT_EXTENSION_FOLDER, `${basename(entryName)}.js`),
       format: "iife",
+      name: input === WORD_LISTS_MODULE ? WORD_LISTS_GLOBAL : undefined,
+      globals: () => WORD_LISTS_GLOBAL,
       minify: true,
     });
   } finally {
@@ -73,7 +88,7 @@ async function main(): Promise<void> {
   }
   writeFileSync(
     join(BUILT_EXTENSION_FOLDER, "tracker-rules.json"),
-    `${JSON.stringify(CHAT_TRACKER_RULES, null, 2)}\n`,
+    JSON.stringify(CHAT_TRACKER_RULES),
   );
   cpSync(join(SOURCE_FOLDER, "icons"), join(BUILT_EXTENSION_FOLDER, "icons"), {
     recursive: true,

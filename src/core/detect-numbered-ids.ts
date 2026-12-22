@@ -379,6 +379,14 @@ const RECOGNIZERS: readonly NumberedIdRecognizer[] = [
     contextWords: [],
     needsContext: false,
   },
+  {
+    label: "user name",
+    category: "profile-link",
+    pattern:
+      /(?<=(?:\/Users|\/home|\b[A-Z]:\\{1,2}Users)[/\\]{1,2})(?!(?:Shared|Public|Default|runner|ubuntu|user|username|you|name|node|root|admin)\b)[\w.-]+(?: [A-Z][\w.-]*)?(?=[/\\])/g,
+    contextWords: [],
+    needsContext: false,
+  },
 ];
 
 /** Whether a context word stands near a stretch of text, on the same line, as a whole word. */

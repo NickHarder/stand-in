@@ -95,4 +95,10 @@ export const KNOWN_EMPLOYERS: readonly KnownEmployer[] = [
   { names: ["Kirkland & Ellis", "Kirkland"], sector: "law firm" },
   { names: ["Latham & Watkins", "Latham"], sector: "law firm" },
   { names: ["Skadden"], sector: "law firm" },
+  {
+    names: ["Dell", "HP", "Hewlett-Packard", "Lenovo", "Sony", "Siemens", "Qualcomm", "AMD"],
+    sector: "tech company",
+  },
+  { names: ["Monzo", "Revolut", "Santander", "NatWest", "Capital One"], sector: "bank" },
+  { names: ["Warner Bros"], sector: "media company" },
 ];

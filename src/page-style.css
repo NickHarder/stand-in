@@ -5,6 +5,9 @@
   --muted: #666a76;
   --hairline: #e4ded1;
   --accent: #5b2a6e;
+  --card: #ffffff;
+  --swap: #f1e7f8;
+  --bright: #c9a3e6;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -14,6 +17,8 @@
     --muted: #a9adb8;
     --hairline: #2a3142;
     --accent: #c9a3e6;
+    --card: #1b2233;
+    --swap: #2e2340;
   }
 }
 /* The ground fills the whole tab, not only the height of the text. */
@@ -100,27 +105,27 @@ textarea {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--hairline);
   border-radius: 0.5rem;
-  background: #ffffff;
-  color: #1f2430;
+  background: var(--card);
+  color: var(--ink);
 }
 .result {
   white-space: pre-wrap;
-  background: #ffffff;
-  color: #1f2430;
+  background: var(--card);
+  color: var(--ink);
   border: 1px solid var(--hairline);
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
   min-height: 3rem;
 }
 .result mark {
-  background: #f1e7f8;
+  background: var(--swap);
   color: inherit;
-  box-shadow: inset 0 -2px 0 #5b2a6e;
+  box-shadow: inset 0 -2px 0 var(--accent);
   border-radius: 3px;
   padding: 0 2px;
 }
 .result mark.generalised {
-  box-shadow: inset 0 -2px 0 #c9a3e6;
+  box-shadow: inset 0 -2px 0 var(--bright);
 }
 /* The settings page's private list. */
 .terms {
@@ -143,8 +148,8 @@ textarea {
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--hairline);
   border-radius: 0.4rem;
-  background: #ffffff;
-  color: #1f2430;
+  background: var(--card);
+  color: var(--ink);
 }
 .term-row button {
   font: inherit;
@@ -158,4 +163,14 @@ textarea {
 .term-row button[type="submit"] {
   background: var(--accent);
   color: var(--ground);
+}
+/* One entry to a line where there is no room for four boxes side by side. */
+@media (max-width: 34rem) {
+  .term-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
 }
