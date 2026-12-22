@@ -33,9 +33,12 @@ const TOLL_FREE_SHAPE = /^(?:\+?1[\s.-]?)?\(?8(?:00|33|44|55|66|77|88)\)?[\s.-]/
 /** A national number as Britain, France, Australia and others write it, from its leading 0. */
 const NATIONAL_PHONE_SHAPE = /^\(?0\d(?:[\s.()-]*\d){8,9}$/;
 
+/** Nine digits as Spain and Portugal write them, "612 345 678" or "612 34 56 78". */
+const NINE_DIGIT_PHONE_SHAPE = /^[679]\d{2}(?:[ .-]\d{3}){2}$|^[679]\d{2}(?:[ .-]\d{2}){3}$/;
+
 /** Words just before a number that say it is a phone's. */
-const PHONE_CUE =
-  /\b(?:call|phone|telephone|tel|mobile|cell|text|whatsapp|signal|fax|ring|reach|my number|contact)\b[^\d\n]{0,24}$/i;
+export const PHONE_CUE =
+  /(?<!\p{L})(?:call|phone|telephone|tel|mobile|cell|text|whatsapp|signal|fax|ring|reach|my number|contact|mi número|número de teléfono|teléfono|móvil|llám[ae]me|llama|llame|meu número|telefone|celular|numéro de téléphone|mon numéro|téléphone|appel(?:le|ez)|telefonnummer|meine nummer|handy|ruf|anrufen|telefono|cellulare|chiamami|telefoonnummer|bel)(?!\p{L})[^\d\n]{0,24}$/iu;
 
 /** Words just before a number that say it is something else's. */
 const NOT_A_PHONE_CUE =
@@ -221,6 +224,7 @@ function swappedSpan(
 /** Whether digits in groups are a phone number, by their shape or by the words before them. */
 function isPhoneNumber(written: string, before: string): boolean {
   const digitCount = written.replace(/\D/g, "").length;
+  if (NINE_DIGIT_PHONE_SHAPE.test(written)) return PHONE_CUE.test(before);
   if (digitCount < 10 || digitCount > 15) return false;
   if (/^(?:19|20)\d\d-\d\d/.test(written) || TOLL_FREE_SHAPE.test(written)) return false;
   if (NOT_A_PHONE_CUE.test(before)) return false;

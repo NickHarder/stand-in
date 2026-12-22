@@ -56,3 +56,34 @@ describe("long runs", () => {
     expect(performance.now() - startedAt).toBeLessThan(500);
   });
 });
+
+describe("workplaces and schools that hold a name or a town", () => {
+  it.each([
+    ["I do the books for Henderson Plumbing.", "I do the books for a company."],
+    ["I attend Wayne State.", "I attend a university."],
+    ["I work in Leeds City Council.", "I work in a local council."],
+    ["Mi número es 612 345 678.", "Mi número es (555) 555-0100."],
+    ["Llámame al 612 345 678", "Llámame al (555) 555-0100"],
+    ["Sabine kommt morgen.", "Jane kommt morgen."],
+    ["Ella is my daughter.", "Jane is my daughter."],
+  ])("%j", (text, expected) => {
+    expect(rewritten(text)).toBe(expected);
+  });
+});
+
+describe("words that are names elsewhere", () => {
+  it.each([
+    "I work for Dad on weekends.",
+    "Der Händler hat nicht geantwortet.",
+    "Regen macht mich müde.",
+    "El director no responde.",
+    "Él gana más que yo.",
+    "Ella vive aquí.",
+    "Mon chef crie. Elle part demain.",
+    "Wat moet ik doen?",
+    "Merci!",
+    "The City Council meets on Monday.",
+  ])("leaves %j as written", (text) => {
+    expect(rewritten(text)).toBe(text);
+  });
+});
