@@ -32,6 +32,7 @@ import {
   cameraMovedIn,
   cornerIconHtml,
   cornerIconShown,
+  easings,
   endCardAnimations,
   endCardHtml,
   type FamilyBrand,
@@ -148,7 +149,14 @@ const UPRIGHT_CUT: Cut = {
 };
 
 /** The swap scene's moments, in seconds from its start in the trailer. */
-const SWAP_MOMENTS = { subtract: 0.6, after: 1.2, caption: 1.6, sub: 2.8, camera: 3.2 } as const;
+const SWAP_MOMENTS = {
+  subtract: 0.6,
+  after: 1.2,
+  caption: 1.6,
+  sub: 2.8,
+  wideUntil: 2,
+  camera: 3.2,
+} as const;
 
 /** The music: A major, its parts on the trailer's cuts; F sharp minor under the details. */
 function musicPlanOf(cut: Cut): MusicPlan {
@@ -181,9 +189,12 @@ function musicPlanOf(cut: Cut): MusicPlan {
 
 const shots = await takePromoShots();
 
-/** The message box's size, in CSS pixels (about 722 wide). */
-const BOX_WIDTH_PIXELS = cssWidthOf(shots.boxWith);
-const BOX_HEIGHT_PIXELS = cssHeightOf(shots.boxWith);
+/** The message box's size, in CSS pixels close up (about 728 wide). */
+const BOX_WIDTH_PIXELS = cssWidthOf(shots.closeUp.boxWith);
+const BOX_HEIGHT_PIXELS = cssHeightOf(shots.closeUp.boxWithout);
+
+/** The message box's own corner, so nothing of the page shows outside it. */
+const BOX_CORNER_PIXELS = 34;
 
 /** Where things sit on a stage, wide or upright. */
 interface Layout {
@@ -198,7 +209,7 @@ const WIDE_LAYOUT: Layout = {
   width: stageSize.width,
   height: stageSize.height,
   captionTop: 64,
-  box: { top: 230, scale: 1.6 },
+  box: { top: 172, scale: 1.36 },
 };
 const UPRIGHT_LAYOUT: Layout = {
   width: uprightStageSize.width,
@@ -218,9 +229,10 @@ function detailRingsOf(
 ): { left: number; top: number; width: number; height: number }[] {
   const left = boxLeftOf(layout);
   const { top, scale } = layout.box;
-  return shots.detailBoxesOnPage.map((box: PictureBox) => ({
-    left: left + (box.x - shots.boxOnPage.x - 1) * scale,
-    top: top + (box.y - shots.boxOnPage.y) * scale,
+  const { boxOnPage, detailBoxesOnPage } = shots.closeUp;
+  return detailBoxesOnPage.map((box: PictureBox) => ({
+    left: left + (box.x - boxOnPage.x - 1) * scale,
+    top: top + (box.y - boxOnPage.y) * scale,
     width: (box.width + 4) * scale,
     height: (box.height + 3) * scale,
   }));
@@ -256,7 +268,7 @@ const HOLD_LINES = [
 
 /**
  * The paste as Stand-In changes it, word for word as the real extension writes it into the
- * message box (`shots.boxWith`), for the upright cut, where the box's own picture would be too
+ * message box (`shots.closeUp.boxWith`), for the upright cut, where the box's own picture would be too
  * small to read.
  */
 const CHANGED_PASTE =
@@ -295,8 +307,8 @@ function boxHtml(prefix: string, layout: Layout, withRings: boolean): string {
         )
         .join("")
     : "";
-  return `<img class="at window" id="${prefix}-box" src="${dataAddressOf(shots.boxWithout, "image/png")}" style="left:${left}px;top:${top}px;width:${width}px;border-radius:20px" alt="">
-    <div class="at" id="${prefix}-camera" style="inset:0"><img class="at window" id="${prefix}-box-after" src="${dataAddressOf(shots.boxWith, "image/png")}" style="left:${left}px;top:${top}px;width:${width}px;opacity:0;border-radius:20px" alt=""></div>
+  return `<img class="at window" id="${prefix}-box" src="${dataAddressOf(shots.closeUp.boxWithout, "image/png")}" style="left:${left}px;top:${top}px;width:${width}px;border-radius:${BOX_CORNER_PIXELS * scale}px" alt="">
+    <div class="at" id="${prefix}-camera" style="inset:0"><img class="at window" id="${prefix}-box-after" src="${dataAddressOf(shots.closeUp.boxWith, "image/png")}" style="left:${left}px;top:${top}px;width:${width}px;opacity:0;border-radius:${BOX_CORNER_PIXELS * scale}px" alt=""></div>
     ${rings}`;
 }
 
@@ -332,7 +344,7 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
   <div class="scene" id="details">
     ${caption("details-question", "You\u2019re about to tell a chatbot all this.")}
     ${caption("details-count", `${shots.detailBoxesOnPage.length} details about you. One question.`)}
-    ${boxHtml("details", layout, true)}
+    <div class="at" id="details-near" style="inset:0">${boxHtml("details", layout, true)}</div>
     <div class="at centered sub pop" id="details-sub" style="top:${boxBottom + 28}px">Names, ages, your town, your email and phone.</div>
   </div>
 
@@ -372,7 +384,7 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
 
   <div class="scene" id="typing">
     ${caption("typing-caption", "Typing? It marks them as you go.")}
-    ${shots.typingFrames.map((frame, frameIndex) => `<img class="at" id="typing-frame-${frameIndex}" src="${dataAddressOf(frame, "image/png")}" style="left:${boxLeftOf(layout)}px;top:${layout.box.top - (shots.typingClip.height - shots.boxOnPage.height - 2) * layout.box.scale}px;width:${shots.typingClip.width * layout.box.scale}px;opacity:0;box-shadow:none" alt="">`).join("")}
+    ${shots.typingFrames.map((frame, frameIndex) => `<img class="at" id="typing-frame-${frameIndex}" src="${dataAddressOf(frame, "image/png")}" style="left:${boxLeftOf(layout)}px;top:${layout.box.top - (shots.typingClip.height - shots.closeUp.boxOnPage.height - 2) * layout.box.scale}px;width:${shots.typingClip.width * layout.box.scale}px;opacity:0;box-shadow:none" alt="">`).join("")}
     <div class="at centered sub pop" id="typing-sub" style="top:${boxBottom + 28}px">Send it with details still in, and Stand-In asks first.</div>
   </div>`
   }
@@ -382,6 +394,31 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
   <div class="pointer" id="pointer"><div id="pointer-press">${pointerSvg}</div></div>
   <div class="at" style="left:0;right:0;bottom:0;height:10px;background:${ACCENT_COLOR};z-index:20"></div>
 </body></html>`;
+}
+
+/** How small the message box starts before the camera moves in: about as a chat page shows it. */
+const WIDE_VIEW_SCALE = 0.74;
+
+/** Moves the camera from a wide view to the picture as it is laid out, and holds it there. */
+function cameraMovedInFromWide(
+  selector: string,
+  startSeconds: number,
+  endSeconds: number,
+): StageAnimation {
+  const transformOrigin = "50% 52%";
+  return {
+    selector,
+    keyframes: [
+      { at: 0, transform: `scale(${WIDE_VIEW_SCALE})`, transformOrigin },
+      {
+        at: startSeconds,
+        transform: `scale(${WIDE_VIEW_SCALE})`,
+        transformOrigin,
+        easing: easings.glide,
+      },
+      { at: endSeconds, transform: "scale(1)", transformOrigin },
+    ],
+  };
 }
 
 /** Every animation of a cut. A scene's moments are seconds from its start in the trailer. */
@@ -408,6 +445,10 @@ function animationsOf(cut: Cut): StageAnimation[] {
         animations.push(
           poppedIn(`#details-ring-${ringIndex}`, at(0.3 + ringIndex * 0.32), "scale(1.25)"),
         );
+      }
+      if (!cut.upright) {
+        // Wide first, then in on the details as they light, so they can be read on a phone.
+        animations.push(cameraMovedInFromWide("#details-near", at(0.6), at(2.6)));
       }
       animations.push(slammedIn("#details-count", countAt));
       animations.push(poppedIn("#details-sub", countAt + 0.5 * pace));
@@ -441,7 +482,15 @@ function animationsOf(cut: Cut): StageAnimation[] {
       animations.push(slammedIn("#swap-caption", at(SWAP_MOMENTS.caption)));
       animations.push(poppedIn("#swap-sub", at(SWAP_MOMENTS.sub)));
       animations.push(
-        cameraMovedIn("#swap-camera", at(SWAP_MOMENTS.camera), endSeconds, { x: 50, y: 50 }, 1.05),
+        cut.upright
+          ? cameraMovedIn(
+              "#swap-camera",
+              at(SWAP_MOMENTS.camera),
+              endSeconds,
+              { x: 50, y: 50 },
+              1.05,
+            )
+          : cameraMovedInFromWide("#swap-camera", at(SWAP_MOMENTS.wideUntil), at(4.2)),
       );
     }
     if (sceneName === "control") {

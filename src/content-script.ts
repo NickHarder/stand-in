@@ -16,6 +16,7 @@
  * Nothing is sent anywhere: the rewriting is rules and lists bundled in this script.
  */
 
+import { CHAT_CHECK_QUESTION, type ChatCheckAnswer } from "./core/chat-check.ts";
 import { type CustomTerm, withCustomTerm } from "./core/custom-terms.ts";
 import { anyChangeMade, applyChanges, findChanges, isAlreadyAStandIn } from "./core/rewrite.ts";
 import { StandInVault } from "./core/stand-ins.ts";
@@ -23,7 +24,10 @@ import { TITLE_GUARD_GREETING, type TitleGuardSignal } from "./core/title-guard-
 import type { Change } from "./core/types.ts";
 import {
   type Composer,
-  composerOf,
+  composerNow,
+  composerOfEvent,
+  composerText,
+  hasComposer,
   insertAtNewSelection,
   insertIntoComposer,
   restoreSelection,
@@ -97,10 +101,43 @@ function changedSummary(changes: readonly Change[]): string {
   return `Stand-In changed ${count} ${count === 1 ? "detail" : "details"}.`;
 }
 
+/** How long the chat's editor gets to show a paste before Stand-In looks for it, in milliseconds. */
+const PASTE_SHOWS_MILLISECONDS = 250;
+
+/** How long the message that a paste was not taken stays, in seconds. */
+const NOT_PASTED_SECONDS = 12;
+
+/** What the person reads when the chat's box did not take a paste. */
+const NOT_PASTED_MESSAGE =
+  "The chat did not take the paste. Your clipboard still has the original, so you can try again.";
+
+/**
+ * The length from which a paste that is not in the box may be beside it: chats make an attached
+ * file of a long one, so its absence says nothing.
+ */
+const MAY_BECOME_A_FILE_CHARACTERS = 1500;
+
+/** Say so if a paste put in has not changed the box. */
+function checkItWentIn(composer: Composer | null, textBefore: string, pasted: string): void {
+  if (composer && pasted.length >= MAY_BECOME_A_FILE_CHARACTERS) return;
+  if (composer?.isConnected && composerText(composer) !== textBefore) return;
+  thePanel().showToast(NOT_PASTED_MESSAGE, [], NOT_PASTED_SECONDS);
+}
+
 /** Put text where the caret was. */
-function putIn(composer: Composer, saved: SavedSelection, text: string, html = ""): void {
-  restoreSelection(composer, saved);
-  void insertAtNewSelection(composer, text, html);
+async function putIn(
+  meant: Composer,
+  saved: SavedSelection,
+  text: string,
+  html = "",
+): Promise<void> {
+  const composer = composerNow(meant);
+  const textBefore = composer ? composerText(composer) : "";
+  if (composer) {
+    restoreSelection(composer, saved);
+    await insertAtNewSelection(composer, text, html);
+  }
+  setTimeout(() => checkItWentIn(composer, textBefore, text), PASTE_SHOWS_MILLISECONDS);
 }
 
 /** What was pasted: its text, and its HTML so that the original can go in as it was copied. */
@@ -121,11 +158,11 @@ function openPreview(
       typingCheck.keepAsWritten(
         finalChanges.filter((change) => change.level === 0).map((change) => change.original),
       );
-      putIn(composer, saved, text);
+      void putIn(composer, saved, text);
     },
     onInsertOriginal: () => {
       typingCheck.keepAsWritten(changes.map((change) => change.original));
-      putIn(composer, saved, paste.text, paste.html);
+      void putIn(composer, saved, paste.text, paste.html);
     },
     onCancel: () => restoreSelection(composer, saved),
     onAlwaysHide: async (term) => {
@@ -146,6 +183,7 @@ function insertAutomatically(
   changes: readonly Change[],
 ): void {
   const changedText = applyChanges(paste.text, changes);
+  const textBefore = composerText(composer);
   insertIntoComposer(composer, changedText);
   thePanel().showToast(
     changedSummary(changes),
@@ -170,6 +208,9 @@ function insertAutomatically(
     ],
     TOAST_SECONDS,
   );
+  setTimeout(() => {
+    if (composer.isConnected) checkItWentIn(composer, textBefore, changedText);
+  }, PASTE_SHOWS_MILLISECONDS);
 }
 
 /**
@@ -204,7 +245,7 @@ function onPaste(event: ClipboardEvent): void {
   if (!event.isTrusted) return;
   const mode = modeForSite(settings, location.host);
   if (mode === "off") return;
-  const composer = composerOf(event.target);
+  const composer = composerOfEvent(event);
   const transfer = event.clipboardData;
   if (!composer || !transfer) return;
   const originalText = transfer.getData("text/plain");
@@ -297,6 +338,11 @@ chrome.storage.local
     }
   })
   .catch((error: unknown) => console.error("Stand-In could not read its settings:", error));
+
+chrome.runtime.onMessage.addListener((question: unknown, _sender, answer) => {
+  if (question !== CHAT_CHECK_QUESTION) return;
+  answer({ hasMessageBox: hasComposer(document) } satisfies ChatCheckAnswer);
+});
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   const changed = changes[SETTINGS_KEY];
