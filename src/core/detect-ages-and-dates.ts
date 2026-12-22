@@ -51,7 +51,7 @@ const AGE_OF_FAMILY_PATTERN =
 
 /** "she's 32", "he is 8,": an age, or a number too bare to be anything else. */
 const AGE_OF_SOMEONE_PATTERN =
-  /\b(she|he)(['’]s|\s+is|\s+just turned|\s+turned)\s+(\d{1,2})(?=\s*(?:[.,;!?)]|$|and\b|but\b|with\b|so\b|now\b))/gim;
+  /\b(she|he)(['’]?s|\s+is|\s+just turned|\s+turned)\s+(\d{1,2})(?=\s*(?:[.,;!?)]|$|and\b|but\b|with\b|so\b|now\b|i['’]?m\b))/gim;
 
 /** "a 34-year-old nurse". */
 const YEAR_OLD_ADJECTIVE_PATTERN = /\b(an?\s+)?(\d{1,2})[-\s](?:years?|yrs?)[-\s]old\b/gi;
@@ -323,6 +323,13 @@ export function yearBand(year: number, rung: 1 | 2): string {
 /** Words before a date that make it a birth date. */
 const BIRTH_CONTEXT =
   /\b(?:born|birthday|birth date|date of birth|DOB|d\.o\.b\.?)\s*(?:is|was|:)?\s*$/i;
+
+/** Whether a detail is the writer's own birth date: "my DOB is", "I was born on", "DOB:". */
+export function isOwnBirthDate(text: string, startIndex: number): boolean {
+  return /(?:\bmy\s+(?:birthday|birth date|date of birth|DOB)(?:\s+is|\s*:)?|\bI was born(?: on)?|(?:^|\n)\s*(?:DOB|date of birth)\s*:?)\s*$/i.test(
+    textJustBefore(text, startIndex, 30),
+  );
+}
 
 /** "March 14, 1987", "Mar 14th 1987". */
 const MONTH_DAY_YEAR_PATTERN = new RegExp(

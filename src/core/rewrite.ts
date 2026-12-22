@@ -13,7 +13,7 @@
  *   person can turn on.
  */
 import { type CustomTerm, detectCustomTerms } from "./custom-terms.ts";
-import { detectAges, detectDates } from "./detect-ages-and-dates.ts";
+import { detectAges, detectDates, isOwnBirthDate } from "./detect-ages-and-dates.ts";
 import { detectIdentifiers } from "./detect-identifiers.ts";
 import { detectNames, isWellKnownName } from "./detect-names.ts";
 import { detectNumberedIds } from "./detect-numbered-ids.ts";
@@ -147,6 +147,7 @@ export const PUBLIC_NAME_NOTE = "Kept: a well-known name.";
  * sentence about travel. The writer's own home never is, even inside a question.
  */
 function isWhatTheQuestionIsAbout(text: string, span: DetectedSpan): boolean {
+  if (span.category === "date" && isOwnBirthDate(text, span.startIndex)) return false;
   if (span.category !== "place") return isInQuestion(text, span.startIndex);
   const role = placeRoleAt(text, span);
   return role !== "own-home" && (role === "subject" || isInQuestion(text, span.startIndex));

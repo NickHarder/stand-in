@@ -74,6 +74,9 @@ const STRONG_PLACE_CUE =
 const HOME_CUE =
   /\b(?:live in|living in|lives in|based in|born in|raised in|grew up in|moved to|moving to|relocating to)\s+$/i;
 
+/** Cues before a town in lower case that has its region after it: "in columbus ohio". */
+const LOWER_CASE_CUE = /\b(?:in|from|near|to)\s+$/i;
+
 /** Self-disclosure just before a place: it is about the writer, even inside a question. */
 const OWN_HOME_CUE =
   /\b(?:I|we)(?:['’]m| am|['’]re| are)?\s+(?:currently |now |both )?(?:live in|living in|based in|from|born in|was born in|grew up in|moved to)\s+$/i;
@@ -214,13 +217,29 @@ function isNameJoiner(token: WordToken): boolean {
   return /^(?:de|da|do|del|la|le|les|los|las|upon|on|am|sur|of|the|y|el)$/.test(token.text);
 }
 
+/** "columbus ohio", "leeds, england": the region after a town typed in haste. */
+function regionInLowerCaseAfter(
+  after: string,
+  candidates: readonly Place[],
+): { length: number; place: Place } | null {
+  for (const place of candidates) {
+    for (const region of [place.region, countryDisplayName(place.country)]) {
+      const written = new RegExp(`^,?\\s+${region.replace(/^the /, "")}\\b`, "i").exec(after);
+      if (written && region !== "") return { length: written[0].length, place };
+    }
+  }
+  return null;
+}
+
 /** The words after a place that name its region or country, and the place they point to. */
 function regionAfter(
   text: string,
   endIndex: number,
   candidates: readonly Place[],
+  isLowerCase = false,
 ): { length: number; place: Place } | null {
   const after = textJustAfter(text, endIndex, 60);
+  if (isLowerCase) return regionInLowerCaseAfter(after, candidates);
   const commaAndWords = /^,\s*((?:[A-Z]\.){2,}|[A-Z][\p{L}'’-]*(?:\s+[A-Z][\p{L}'’-]*)*)/u.exec(
     after,
   );
@@ -307,7 +326,7 @@ export function detectPlaces(text: string): DetectedSpan[] {
     const firstToken = tokens[tokenPosition];
     if (!firstToken) break;
     const before = textJustBefore(text, firstToken.startIndex, 24);
-    const isLowerCaseAllowed = !firstToken.isCapitalised && HOME_CUE.test(before);
+    const isLowerCaseAllowed = !firstToken.isCapitalised && LOWER_CASE_CUE.test(before);
     const matched =
       firstToken.isCapitalised || isLowerCaseAllowed
         ? longestNamedRun(text, tokens, tokenPosition, isLowerCaseAllowed)
@@ -316,12 +335,12 @@ export function detectPlaces(text: string): DetectedSpan[] {
       tokenPosition += 1;
       continue;
     }
-    const regionNamed = regionAfter(text, matched.endIndex, matched.candidates);
+    const regionNamed = regionAfter(text, matched.endIndex, matched.candidates, isLowerCaseAllowed);
     const place = regionNamed?.place ?? matched.candidates[0];
     const isAlwaysAWord = matched.candidates.every((candidate) => candidate.isOrdinaryWord);
     const size = place?.size ?? 0;
     const isCued = isLowerCaseAllowed
-      ? !isAlwaysAWord && size >= TOWN_SIZE
+      ? HOME_CUE.test(before) && !isAlwaysAWord && size >= TOWN_SIZE
       : (isAlwaysAWord && size < LARGE_CITY_SIZE ? STRONG_PLACE_CUE : PLACE_CUE).test(before);
     const isInAList =
       /,\s*$/.test(before) &&

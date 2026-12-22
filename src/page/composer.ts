@@ -86,6 +86,26 @@ function dispatchOwnPaste(composer: Composer, text: string, html = ""): boolean 
 }
 
 /**
+ * Offer text to a rich editor as the browser does before typing. `execCommand` skips this event, so
+ * an editor that keeps its own copy of the text and reads only this (Slate) would show the changed
+ * words and still send the original. Returns whether the editor took it.
+ */
+function offeredToTheEditor(composer: Composer, text: string): boolean {
+  const selection = composer.ownerDocument.getSelection();
+  const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+  const beforeInput = new InputEvent("beforeinput", {
+    inputType: "insertText",
+    data: text,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    targetRanges: range ? [new StaticRange(range)] : [],
+  });
+  composer.dispatchEvent(beforeInput);
+  return beforeInput.defaultPrevented;
+}
+
+/**
  * Type text into a composer at its caret, through the editor's own pipeline. Returns whether the
  * editor took it. An original pasted back brings its HTML, so its lists and links survive.
  */
@@ -93,6 +113,9 @@ export function insertIntoComposer(composer: Composer, text: string, html = ""):
   const document = composer.ownerDocument;
   const needsAPaste = !isTextField(composer) && (text.includes("\n") || html !== "");
   if (needsAPaste && dispatchOwnPaste(composer, text, html)) {
+    return true;
+  }
+  if (!isTextField(composer) && offeredToTheEditor(composer, text)) {
     return true;
   }
   if (document.execCommand("insertText", false, text)) {

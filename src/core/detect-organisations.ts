@@ -11,6 +11,7 @@
 import { KNOWN_EMPLOYERS } from "../data/employers.ts";
 import { KNOWN_SCHOOLS, TOP_TIER_FULL_NAMES } from "../data/institutions.ts";
 import { isPlainFirstName } from "./detect-names.ts";
+import { isNotedCity } from "./detect-places.ts";
 import {
   textJustAfter,
   textJustBefore,
@@ -64,7 +65,7 @@ function schoolKindOf(written: string): string {
     return "business school";
   if (/High School|Secondary School|Grammar School|Sixth Form/i.test(written)) return "high school";
   if (/Middle School|Junior High/i.test(written)) return "middle school";
-  if (/Elementary School|Primary School/i.test(written)) return "primary school";
+  if (/Elementary|Primary/i.test(written)) return "primary school";
   if (/Community College/i.test(written)) return "community college";
   if (/Academy|School/i.test(written)) return "school";
   if (/College/i.test(written) && !/University/i.test(written)) return "college";
@@ -136,6 +137,26 @@ function joinsMoreOfTheName(
   const nameSoFar = text.slice(tokens[keywordPosition]?.startIndex ?? 0, joiner.startIndex);
   if (joiner.text === "and") return /\bof\b/.test(nameSoFar);
   return joiner.text === "at" && /^(?:University|College)(?: of [\p{L} ]+)?\s$/u.test(nameSoFar);
+}
+
+/** "goes to Lincoln Elementary", "teaches at Roosevelt High": a school without the word "School". */
+const SCHOOL_WITHOUT_THE_WORD_PATTERN =
+  /\b(?:at|to|from|attends?|attended|near)\s+((?:[A-Z][\p{L}'’.-]+ ){1,3}(?:Elementary|Primary|Middle|High|Montessori|Preschool|Kindergarten))\b(?!\s+(?:[A-Z]|School))/gu;
+
+/** Find the schools named without the word "School". */
+function detectSchoolsWithoutTheWord(text: string): DetectedSpan[] {
+  return [...text.matchAll(SCHOOL_WITHOUT_THE_WORD_PATTERN)].map((match) => {
+    const written = match[1] ?? "";
+    const kind = schoolKindOf(`${written} School`);
+    const endIndex = match.index + match[0].length;
+    return {
+      startIndex: endIndex - written.length,
+      endIndex,
+      category: "school",
+      kind: "generalised",
+      ladder: schoolLadder(written, kind, false, ""),
+    };
+  });
 }
 
 /** Find the schools in a text written out with "University", "College" and the like. */
@@ -349,6 +370,9 @@ const EMPLOYER_PATTERN = new RegExp(
 const WORKPLACE_BY_PHRASE_PATTERN =
   /\b(?:work|works|worked|working|job|employed|interned|interning|internship|engineer|manager|analyst|developer|designer|consultant|accountant|director)\s+(?:at|for)\s+(?:the\s+)?([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
 
+/** "our Chicago office": which office narrows down who is writing. */
+const OFFICE_PATTERN = /\b(?:my|our|their) ([A-Z][\p{L}]+(?: [A-Z][\p{L}]+)?) office\b/gu;
+
 /** Capitalised words after "work at" or "work for" that name no company. */
 const NOT_A_COMPANY =
   /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Christmas|Easter|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|I|Home|Windows|Mac|Linux|Android|iOS|Python|Chrome)\b/;
@@ -416,6 +440,18 @@ function detectEmployers(text: string): DetectedSpan[] {
       continue;
     spans.push(employerSpan(text, match.index + leadingWords, written, [written, kind]));
   }
+  for (const match of text.matchAll(OFFICE_PATTERN)) {
+    const town = match[1] ?? "";
+    if (!isNotedCity(town)) continue;
+    const endIndex = match.index + match[0].length - " office".length;
+    spans.push({
+      startIndex: endIndex - town.length - 1,
+      endIndex,
+      category: "place",
+      kind: "generalised",
+      ladder: [` ${town}`, ""],
+    });
+  }
   for (const match of text.matchAll(WORKPLACE_BY_PHRASE_PATTERN)) {
     const written = match[1] ?? "";
     const firstWord = written.split(" ")[0] ?? "";
@@ -449,6 +485,7 @@ export function detectOrganisations(text: string): DetectedSpan[] {
   const tokens = wordTokensOf(text);
   return [
     ...detectWrittenOutSchools(text, tokens),
+    ...detectSchoolsWithoutTheWord(text),
     ...detectShortNamedSchools(text),
     ...detectEmployers(text),
   ];

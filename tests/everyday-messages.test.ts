@@ -163,6 +163,37 @@ describe("whole documents", () => {
   );
 });
 
+describe("details in quick messages", () => {
+  it.each([
+    ["my DOB is 3/14/1988, is that enough?", "my DOB is the late 1980s, is that enough?"],
+    ["a 640 credit score in columbus ohio", "a 640 credit score in Ohio"],
+    ["Hey Oluwakemi, can you review it?", "Hey Alex, can you review it?"],
+    ["Write an email to Principal Danvers.", "Write an email to Principal Doe."],
+    ["She goes to Lincoln Elementary.", "She goes to a primary school."],
+    ["my gf hannah and i", "my gf Jane and i"],
+    ["shes 23.", "shes in her early 20s."],
+    ["booking ref X7KQ2P", "booking ref [reference number]"],
+    ["My patient ID is 44812-A.", "My patient ID is [reference number]."],
+    ["ask @sarah_lee92 about it", "ask [user name] about it"],
+    ["their Chicago office", "their office"],
+    ["my manager at Brightwater Consulting said", "my manager at a company said"],
+  ])("%j", (text, expected) => {
+    expect(rewritten(text)).toBe(expected);
+  });
+
+  it.each([
+    "Books like Dune by Frank Herbert or The Martian by Andy Weir?",
+    "Why is Mrs Dalloway a modernist novel?",
+    "Who was born on 3/14/1988?",
+    "Hey team, thanks",
+    "Tell @openai and @types/node",
+    "error code 40013",
+    "What is it like in june in florence?",
+  ])("leaves %j as written", (text) => {
+    expect(rewritten(text)).toBe(text);
+  });
+});
+
 describe("a very long paste", () => {
   it("is checked without freezing the page: ten times the text costs about ten times as much", () => {
     const paragraph =
