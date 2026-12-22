@@ -1,6 +1,6 @@
 {
   "name": "stand-in",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "description": "A Chrome extension that holds a paste into an AI chat and swaps names, ages, places and contact details for stand-ins before the chat sees them.",

@@ -2,6 +2,7 @@
  * The toolbar popup: on a chat site, the paste mode for that site, one line on what it does, and
  * how many trackers were blocked on the tab lately, and the family's links; elsewhere, one line on where Stand-In works.
  */
+import { CHAT_CHECK_QUESTION, type ChatCheckAnswer, chatWarningFor } from "./core/chat-check.ts";
 import { trackerLine } from "./core/chat-trackers.ts";
 import {
   loadSettings,
@@ -32,6 +33,25 @@ async function drawTrackers(tabId: number, isBlocking: boolean): Promise<void> {
   line.textContent = trackerLine(isBlocking, matched.rulesMatchedInfo.length);
 }
 
+/** Say so when the tab is not being checked, with a way to put it right. */
+async function drawWarning(tabId: number): Promise<void> {
+  const answer = await chrome.tabs
+    .sendMessage<string, ChatCheckAnswer | undefined>(tabId, CHAT_CHECK_QUESTION)
+    .catch(() => undefined);
+  const warning = chatWarningFor(answer);
+  const line = document.getElementById("warning");
+  const reload = document.getElementById("reload");
+  if (!warning || !line || !reload) return;
+  const words = document.getElementById("warning-text");
+  if (words) words.textContent = warning.text;
+  line.hidden = false;
+  reload.hidden = !warning.offersReload;
+  reload.addEventListener("click", async () => {
+    await chrome.tabs.reload(tabId);
+    window.close();
+  });
+}
+
 /** Draw the mode buttons and the hint for a mode. */
 function drawMode(mode: PasteMode): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>(".modes button")) {
@@ -57,6 +77,9 @@ async function main(): Promise<void> {
   const settings = await loadSettings();
   drawMode(modeForSite(settings, site.host));
   if (activeTab?.id !== undefined) {
+    drawWarning(activeTab.id).catch((error: unknown) =>
+      console.error("Stand-In could not ask the tab whether it is checked:", error),
+    );
     drawTrackers(activeTab.id, settings.blockChatTrackers).catch((error: unknown) =>
       console.error("Stand-In could not count the trackers blocked:", error),
     );

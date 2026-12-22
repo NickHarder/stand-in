@@ -103,14 +103,14 @@ tools/make-store-images.ts` and `node tools/make-promo-videos.ts` after `npm run
 
 | File | What it shows |
 |---|---|
-| `store/images/screenshot-1-effect.png` | "You're about to tell a chatbot all this." The message box, enlarged, its eight details lit. |
+| `store/images/screenshot-1-effect.png` | "You're about to tell a chatbot all this." The message box, close up, its eight details lit. |
 | `store/images/screenshot-2-before-after.png` | "The question stays. You don't." The message box without and with Stand-In. |
-| `store/images/screenshot-3-popup.png` | "Choose how much it asks, chat by chat." The popup. |
+| `store/images/screenshot-3-popup.png` | "Choose how much it asks, chat by chat. Preview shows each change. Auto makes them, with Undo." The popup. |
 | `store/images/screenshot-4-control.png` | "Keep any detail, or say even less." The panel's message and first four rows, one detail kept and one made vaguer. |
 | `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The icon and four facts: no account, no network requests, the rules run in the browser, messages are never stored. |
 | `store/images/promo-tile-440x280.png` | Small promo tile: icon and name, full bleed in plum, as Chrome asks for saturated tiles. |
 | `store/images/marquee-tile-1400x560.png` | Marquee tile, in plum: icon, name, "An extension by Nick Harder" and the panel's message and first four rows. |
-| `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music, for the listing's YouTube video: a message about to go to a chatbot, its eight details lit one by one; the blade cuts it in two and the version with stand-ins flies in ("The question stays. You don't."); the panel, close up; the marks while typing; the popup; the end card. |
+| `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music, for the listing's YouTube video: a message about to go to a chatbot, its eight details lit one by one as the camera moves in; the blade cuts it in two and the version with stand-ins flies in, close up again ("The question stays. You don't."); the panel, close up; the marks while typing; the popup; the end card. |
 | `store/promo-video.mp4` | 15 seconds, 1280x720, with music, for X and LinkedIn. |
 | `store/promo-short.mp4` | The same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok. |
 

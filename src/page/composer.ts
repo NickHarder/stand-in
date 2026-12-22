@@ -36,10 +36,47 @@ export function composerOf(target: EventTarget | null): Composer | null {
   if (isTextField(target)) {
     return target;
   }
-  const editable = target.closest<HTMLElement>(
+  return target.closest<HTMLElement>(
     '[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]',
   );
-  return editable;
+}
+
+/** The boxes a message can be written in. */
+const COMPOSER_SELECTOR =
+  'textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
+
+/**
+ * The composer an event happened in. An event out of an open shadow root names the root's host as
+ * its target; its path still starts at the element itself.
+ */
+export function composerOfEvent(event: Event): Composer | null {
+  return composerOf(event.composedPath()[0] ?? event.target);
+}
+
+/** Every composer on show under a root, those inside open shadow roots too. */
+function composersUnder(root: Document | ShadowRoot): Composer[] {
+  const found = [...root.querySelectorAll<HTMLElement>(COMPOSER_SELECTOR)].filter(
+    (element) => element.getClientRects().length > 0,
+  );
+  for (const element of root.querySelectorAll("*")) {
+    if (element.shadowRoot) found.push(...composersUnder(element.shadowRoot));
+  }
+  return found;
+}
+
+/** Whether a page has a message box on show. */
+export function hasComposer(document: Document): boolean {
+  return composersUnder(document).length > 0;
+}
+
+/**
+ * The composer to write in now: the one the text was meant for, or, where the site has drawn its box
+ * again since and thrown that one away, the only one on show.
+ */
+export function composerNow(meant: Composer): Composer | null {
+  if (meant.isConnected) return meant;
+  const onShow = composersUnder(document);
+  return onShow.length === 1 ? (onShow[0] ?? null) : null;
 }
 
 /** Remember where the caret is in a composer. */

@@ -53,6 +53,19 @@ export interface PictureBox {
   readonly height: number;
 }
 
+/** The message box in a narrow window and enlarged, so a picture's text can be read when small. */
+export interface CloseUp {
+  /** The message box with the paste in, without Stand-In and with it. */
+  readonly boxWithout: Buffer;
+  readonly boxWith: Buffer;
+  /** Where the message box and each of `DEMO_DETAILS` are on the page without Stand-In. */
+  readonly boxOnPage: PictureBox;
+  readonly detailBoxesOnPage: readonly PictureBox[];
+}
+
+/** The style that makes the demo page's message box narrow and half as large again. */
+const CLOSE_UP_CSS = ".box { width: 484px !important; zoom: 1.5; } h1 { display: none; }";
+
 /** The pictures, as PNG bytes at twice their CSS pixels, with the boxes the videos point at. */
 export interface PromoShots {
   /** The chat page with the paste in, as copied, without Stand-In. */
@@ -64,6 +77,8 @@ export interface PromoShots {
   /** The message box alone, without Stand-In and with it. */
   readonly boxWithout: Buffer;
   readonly boxWith: Buffer;
+  /** The same two, close up. */
+  readonly closeUp: CloseUp;
   /** The panel alone, as it opens, and after "34" is kept and "Boise" made vaguer. */
   readonly panel: Buffer;
   readonly panelAdjusted: Buffer;
@@ -86,7 +101,7 @@ export interface PromoShots {
   readonly popupSize: { readonly width: number; readonly height: number };
   readonly autoButtonOnPopup: PictureBox;
   /** The message box as the first words of the demo text are typed, a picture after each word,
-   * with Stand-In's live marks and its count above the box; all taken in `typingClip`. */
+   * close up, with Stand-In's live marks and its count above the box; all taken in `typingClip`. */
   readonly typingFrames: readonly Buffer[];
   readonly typingClip: PictureBox;
 }
@@ -139,10 +154,11 @@ async function openChromium(withExtension: boolean): Promise<BrowserContext> {
 }
 
 /** Open the chat page and paste the demo text into its message box, as a person would. */
-async function chatWithPaste(context: BrowserContext): Promise<Page> {
+async function chatWithPaste(context: BrowserContext, isCloseUp = false): Promise<Page> {
   const page = await context.newPage();
   await page.setViewportSize(CHAT_VIEWPORT);
   await page.goto(DEMO_CHAT_ADDRESS, { waitUntil: "load" });
+  if (isCloseUp) await page.addStyleTag({ content: CLOSE_UP_CSS });
   await page.evaluate(async (text) => navigator.clipboard.writeText(text), DEMO_PASTE);
   await page.click("#composer");
   await page.keyboard.press("ControlOrMeta+V");
@@ -175,6 +191,20 @@ async function detailBoxesOf(page: Page): Promise<PictureBox[]> {
       return { x: rectangle.x, y: rectangle.y, width: rectangle.width, height: rectangle.height };
     });
   }, DEMO_DETAILS);
+}
+
+/** The message box after Stand-In's panel is accepted, as a picture. */
+async function changedBox(context: BrowserContext, isCloseUp: boolean): Promise<Buffer> {
+  const page = await chatWithPaste(context, isCloseUp);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () => document.getElementById("composer")?.textContent?.includes("Jane Doe") === true,
+  );
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(200);
+  const picture = await page.screenshot({ clip: grown(await boxOf(page, ".box"), 1) });
+  await page.close();
+  return picture;
 }
 
 /** One node of the DOM as the DevTools protocol gives it, shadow roots included. */
@@ -279,8 +309,13 @@ async function popupOnTheChat(context: BrowserContext, extensionId: string): Pro
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   // Opened as a tab, the popup is its own active tab: tell it the chat is, and draw it again.
   await popup.evaluate(async (chatAddress) => {
-    const tabs = chrome.tabs as unknown as { query: () => Promise<{ id: number; url: string }[]> };
+    const tabs = chrome.tabs as unknown as {
+      query: () => Promise<{ id: number; url: string }[]>;
+      sendMessage: () => Promise<{ hasMessageBox: boolean }>;
+    };
     tabs.query = async () => [{ id: 1, url: chatAddress }];
+    // The demo chat answers as a chat does.
+    tabs.sendMessage = async () => ({ hasMessageBox: true });
     // The demo chat loads no trackers, so Chrome's count for it is none.
     const rules = chrome.declarativeNetRequest as unknown as {
       getMatchedRules: () => Promise<{ rulesMatchedInfo: unknown[] }>;
@@ -323,6 +358,10 @@ export async function takePromoShots(): Promise<PromoShots> {
   const detailBoxesOnPage = await detailBoxesOf(plainPage);
   const pageWithout = await plainPage.screenshot();
   const boxWithout = await plainPage.screenshot({ clip: grown(boxOnPage, 1) });
+  const closePage = await chatWithPaste(plainContext, true);
+  const closeBoxOnPage = await boxOf(closePage, ".box");
+  const closeDetailBoxes = await detailBoxesOf(closePage);
+  const closeBoxWithout = await closePage.screenshot({ clip: grown(closeBoxOnPage, 1) });
   await plainContext.close();
 
   const extensionContext = await openChromium(true);
@@ -376,6 +415,8 @@ export async function takePromoShots(): Promise<PromoShots> {
     });
     await changedPage.close();
 
+    const closeBoxWith = await changedBox(extensionContext, true);
+
     // Typing, not pasting: a picture after each word, once the live marks have caught up.
     const typingPage = await extensionContext.newPage();
     await typingPage.setViewportSize(CHAT_VIEWPORT);
@@ -384,7 +425,7 @@ export async function takePromoShots(): Promise<PromoShots> {
     await typingPage.mouse.move(0, 0);
     // The page around the box is left out, so the box sits on the stage as it grows.
     await typingPage.addStyleTag({
-      content: "html, body, body * { background-color: transparent; }",
+      content: `${CLOSE_UP_CSS} html, body, body * { background-color: transparent; }`,
     });
     await typingPage.evaluate(() => {
       for (const element of document.querySelectorAll<HTMLElement>(".box, .box *")) {
@@ -392,10 +433,10 @@ export async function takePromoShots(): Promise<PromoShots> {
       }
     });
     const typingClip = {
-      x: boxOnPage.x - 1,
-      y: boxOnPage.y - 1 - BADGE_ROOM_PIXELS,
-      width: boxOnPage.width + 2,
-      height: boxOnPage.height + 2 + BADGE_ROOM_PIXELS,
+      x: closeBoxOnPage.x - 1,
+      y: closeBoxOnPage.y - 1 - BADGE_ROOM_PIXELS,
+      width: closeBoxOnPage.width + 2,
+      height: closeBoxOnPage.height + 2 + BADGE_ROOM_PIXELS,
     };
     const typingFrames: Buffer[] = [];
     for (const word of TYPED_TEXT.split(/(?<= )/)) {
@@ -430,6 +471,12 @@ export async function takePromoShots(): Promise<PromoShots> {
       pageWith,
       boxWithout,
       boxWith,
+      closeUp: {
+        boxWithout: closeBoxWithout,
+        boxWith: closeBoxWith,
+        boxOnPage: closeBoxOnPage,
+        detailBoxesOnPage: closeDetailBoxes,
+      },
       panel,
       panelAdjusted,
       popupPreview,
