@@ -432,6 +432,10 @@ const LOWER_CASE_WORKPLACE_BEFORE =
 const SCHOOL_BY_PHRASE_PATTERN =
   /\b(?:(?:goes|go|went|going) to|got into|(?:accepted|admitted|transferred) (?:to|into|at)|enrolled (?:at|in)|(?:study|studies|studied|studying)(?: \p{L}+){0,3} at|(?:freshman|sophomore|junior|senior|student|degree|PhD|master['’]?s|bachelor['’]?s) (?:at|from)|graduated from|attends?|attended|attending) ([A-Z][\p{L}'’-]+(?: [A-Z][\p{L}'’-]+)?)/gu;
 
+/** Places people "go to" that are no school, beside a school word or not: "NYC", "Regent Palace". */
+const NOT_A_SCHOOL_TO_GO_TO =
+  /^(?:\p{Lu}{2,4}|Chuck.*|.*(?:Palace|Park|Mall|Beach|Castle|Tower|Museum|Zoo|Stadium|Arena|Market|Disney\p{L}*))$/u;
+
 /** What says that a school is meant, where the phrase alone does not. */
 const SCHOOL_LIFE =
   /\b(?:exams?|homework|grades?|\d+th grade|class(?:es|mates?)?|semester|tuition|school|teachers?|freshman|sophomore|SATs?|GCSEs?|A-levels|dorms?|campus|major|degree|principal|PTA)\b/i;
@@ -624,6 +628,11 @@ function detectSchoolsByPhrase(text: string): DetectedSpan[] {
     const isAStateSchool = /^\p{Lu}\p{L}+ State$/u.test(written);
     if (!isSureOfASchool && !isAStateSchool && !SCHOOL_LIFE.test(text.replace(match[0], "")))
       continue;
+    const isSomewhereElse =
+      SECTOR_BY_NAME.has(written) ||
+      SECTOR_BY_NAME.has(firstWord) ||
+      NOT_A_SCHOOL_TO_GO_TO.test(written);
+    if (!isSureOfASchool && isSomewhereElse) continue;
     if (NOT_A_NAME_WORD.test(firstWord) || NOT_A_COMPANY.test(firstWord)) continue;
     if (SCHOOL_KEYWORDS.test(firstWord) || /^(?:Church|College|Mass|Bed)$/.test(firstWord))
       continue;

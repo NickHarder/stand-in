@@ -153,6 +153,13 @@ describe("wrong swaps found in public posts", () => {
     "My son goes to a Christian school.",
     "I'm a Christian.",
     "The best beaches in Victoria Australia",
+    "I used to go to Costco with my parents a lot when I was younger.",
+    "When I was a freshman in college, I would go to Walmart and Target like once a week.",
+    "When I was in grade 4-5 I went to Chuck-E-Cheeses for my birthday party.",
+    "I got the opportunity to go to NYC as part of one of those school trip schemes.",
+    "I was livid because my teacher KNEW that I was struggling.",
+    "I thought I can just play dumb if they confirm it with Bank B.",
+    "I passed by a Chuck E. Cheese and was reminded of it.",
   ])("leaves %j as written", (text) => {
     expect(rewritten(text)).toBe(text);
   });
@@ -165,6 +172,8 @@ describe("wrong swaps found in public posts", () => {
     ["my bf 24m and I fight", "24m"],
     ["My driver's license is F1234567.", "F1234567"],
     ["My friend Christian is ill.", "Christian"],
+    ["My teacher KAREN is mean.", "KAREN"],
+    ["She goes to Stuyvesant and has exams.", "Stuyvesant"],
     ["PATIENT SARAH LEE IS HERE", "SARAH LEE"],
   ])("still hides the detail in %j", (text, detail) => {
     expect(rewritten(text)).not.toContain(detail);

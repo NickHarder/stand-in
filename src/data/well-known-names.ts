@@ -104,7 +104,7 @@ export const WELL_KNOWN_NAMES: ReadonlySet<string> = new Set(
  */
 export const NAMED_THINGS: ReadonlySet<string> = new Set(
   [
-    "Alfa Romeo|Betty Crocker|Eggs Benedict|Chicken Alfredo|Fettuccine Alfredo|Caesar Salad|Uncle Ben",
+    "Chuck E. Cheese|Alfa Romeo|Betty Crocker|Eggs Benedict|Chicken Alfredo|Fettuccine Alfredo|Caesar Salad|Uncle Ben",
     "Jose Cuervo|Edward Jones|Levi Strauss|Kaplan Meier|Marshall Plan|Amber Alert|Stanley Cup|Tom Collins",
     "Shirley Temple|Arnold Palmer|Granny Smith|Lazy Susan|Jack Russell|King Charles|Big Ben|Wells Fargo",
     "Barnes and Noble|Barnes & Noble|Ben and Jerry|Ben & Jerry|Victoria Secret|Bloody Mary|Hail Mary",

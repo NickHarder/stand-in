@@ -425,7 +425,12 @@ export function detectNames(
       position += run.wordCount;
       continue;
     }
-    const isRelated = RELATION_CUE.test(before);
+    // "my teacher KNEW": a word shouted in a text that is not, and in no list of names.
+    const isShouted =
+      isInCapitals &&
+      (facts === undefined || facts.isOrdinaryWord || facts.isLessCommon) &&
+      /\p{Ll}{2}/u.test(after);
+    const isRelated = RELATION_CUE.test(before) && !isShouted;
     const isASignature =
       /^\s*$/.test(before) &&
       /^\s*(?:\n|$)/.test(textJustAfter(text, runEnd.endIndex, 4)) &&
@@ -439,6 +444,7 @@ export function detectNames(
       !TITLE_PATTERN.test(token.text);
     const isAThing =
       isTheFaith(token, before, after) ||
+      (token.text === "Bank" && /^ [A-Z]\b/.test(after)) ||
       isThingAfter(token) ||
       (run !== null && (isThingAfter(runEnd) || LAST_WORDS_OF_THINGS.test(runEnd.text))) ||
       NOT_A_PERSON_BEFORE.test(before);
