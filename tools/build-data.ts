@@ -22,6 +22,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
+import { type PlaceToEncode, placesFileText } from "./encode-places.ts";
+
 /** Where the generated files go. */
 const DATA_FOLDER = join(import.meta.dirname, "..", "src", "data");
 
@@ -47,17 +49,6 @@ function splitCsvLine(line: string): string[] {
   return fields;
 }
 
-/** Return the index of a value in a list, adding it first if it is new. */
-function indexOfAdding(list: string[], indexByValue: Map<string, number>, value: string): number {
-  const knownIndex = indexByValue.get(value);
-  if (knownIndex !== undefined) {
-    return knownIndex;
-  }
-  list.push(value);
-  indexByValue.set(value, list.length - 1);
-  return list.length - 1;
-}
-
 /** Write `src/data/places.ts` from the cities list, the populations and the dictionary. */
 function writePlaces(
   citiesCsvPath: string,
@@ -71,11 +62,7 @@ function writePlaces(
       populationByGeonameId.set(geonameId, Number(population));
     }
   }
-  const regions: string[] = [];
-  const regionIndexByName = new Map<string, number>();
-  const countries: string[] = [];
-  const countryIndexByName = new Map<string, number>();
-  const placeLines: string[] = [];
+  const places: PlaceToEncode[] = [];
   const csvLines = readFileSync(citiesCsvPath, "utf8").split("\n").slice(1);
   for (const csvLine of csvLines) {
     if (csvLine.trim() === "") {
@@ -85,30 +72,16 @@ function writePlaces(
     if (!name || !country || geonameId === undefined) {
       continue;
     }
-    const regionIndex = indexOfAdding(regions, regionIndexByName, region ?? "");
-    const countryIndex = indexOfAdding(countries, countryIndexByName, country);
-    const population = populationByGeonameId.get(geonameId) ?? 0;
-    const isOrdinaryWord = lowerCaseWords.has(name.toLowerCase()) ? "1" : "0";
-    placeLines.push(`${name}\t${regionIndex}\t${countryIndex}\t${population}\t${isOrdinaryWord}`);
+    places.push({
+      name,
+      region: region ?? "",
+      country,
+      population: populationByGeonameId.get(geonameId) ?? 0,
+      isOrdinaryWord: lowerCaseWords.has(name.toLowerCase()),
+    });
   }
-  const fileText = [
-    GENERATED_BANNER,
-    "/**",
-    " * The gazetteer: places from GeoNames (CC BY 4.0, via datasets/world-cities and all-the-cities),",
-    " * one per line as name, region index, country index, population and 1 when the name is also an",
-    ' * ordinary English word ("Mobile", "Reading"), else 0, tab-separated.',
-    " */",
-    `export const REGION_NAMES: readonly string[] = ${JSON.stringify(regions)};`,
-    "",
-    "/** The countries the place lines point to by index. */",
-    `export const COUNTRY_NAMES: readonly string[] = ${JSON.stringify(countries)};`,
-    "",
-    "/** One place per line: name, region index, country index, population, ordinary-word flag. */",
-    `export const PLACE_LINES: string = ${JSON.stringify(placeLines.join("\n"))};`,
-    "",
-  ].join("\n");
-  writeFileSync(join(DATA_FOLDER, "places.ts"), fileText);
-  console.log(`places: ${placeLines.length} written`);
+  writeFileSync(join(DATA_FOLDER, "places.ts"), placesFileText(GENERATED_BANNER, places));
+  console.log(`places: ${places.length} written`);
 }
 
 /** Read a list of names, one per line, trimmed, without blanks. */

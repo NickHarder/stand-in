@@ -6,11 +6,18 @@
  * "near", "to" and the like, or before ", <its region or country>". A name that is also an
  * ordinary word ("Mobile", "Reading") needs a stronger cue ("live in", "from", "moved to") unless
  * the place is a large city. Where a name is shared, the place named by the region after it wins,
- * else the most populous.
+ * else the largest.
  */
-import { COUNTRY_NAMES, PLACE_LINES, REGION_NAMES } from "../data/places.ts";
+import { PLACE_LINES } from "../data/places.ts";
 import { US_STATE_CODES } from "./detect-identifiers.ts";
-import { textJustAfter, textJustBefore, type WordToken, wordTokensOf } from "./text-tools.ts";
+import {
+  sentenceAround,
+  type TextRange,
+  textJustAfter,
+  textJustBefore,
+  type WordToken,
+  wordTokensOf,
+} from "./text-tools.ts";
 import type { DetectedSpan } from "./types.ts";
 
 /** One place of the gazetteer. */
@@ -18,7 +25,8 @@ interface Place {
   readonly name: string;
   readonly region: string;
   readonly country: string;
-  readonly population: number;
+  /** The population as a step from 0 to 35, each about 1.6 times the last. */
+  readonly size: number;
   readonly isOrdinaryWord: boolean;
 }
 
@@ -62,41 +70,117 @@ const PLACE_CUE =
 const STRONG_PLACE_CUE =
   /(?:\b(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr|Way|Boulevard|Blvd|Court|Ct|Place|Close|Crescent)\.?,\s*|\b(?:live in|living in|lives in|lived in|based in|born in|raised in|grew up in|moved to|moving to|relocating to|from|near|outside of|outside)\s+)$/i;
 
-/** Above this population, a city's name counts after any place cue, even if it is a word. */
-const LARGE_CITY_POPULATION = 500_000;
+/** Cues for one's own home, which count even before a name written in lower case. */
+const HOME_CUE =
+  /\b(?:live in|living in|lives in|based in|born in|raised in|grew up in|moved to|moving to|relocating to)\s+$/i;
 
-/** The longest place name in words, so the search stops there. */
-let longestNameWordCount = 1;
+/** Self-disclosure just before a place: it is about the writer, even inside a question. */
+const OWN_HOME_CUE =
+  /\b(?:I|we)(?:['’]m| am|['’]re| are)?\s+(?:currently |now |both )?(?:live in|living in|based in|from|born in|was born in|grew up in|moved to)\s+$/i;
 
-/** The gazetteer by lower-case name, built on first use. */
-let placesByName: Map<string, Place[]> | null = null;
+/** Words after a name that make it the name of a building, a street or a paper, not of a town. */
+const LANDMARK_AFTER =
+  /^ (?:Station|Airport|Street|Road|Avenue|Lane|Square|Bridge|Tower|Park|Post|Times|Hotel|Museum|Theatre|Theater|Stadium|Cathedral|Palace|Accord|Agreement|Protocol|Convention|Treaty)\b/;
 
-/** Build the gazetteer index from the bundled lines. */
-function gazetteer(): Map<string, Place[]> {
-  if (placesByName) {
-    return placesByName;
+/** Words of travel, which make the places in a sentence what it is about. */
+const TRAVEL_WORDS =
+  /\b(?:flights?|fl(?:y|ying|ew)|trips?|travel(?:l?ing)?|visit(?:ing)?|itinerary|hotels?|holiday|vacation|weather|tours?|trains?|layover)\b/i;
+
+/** From this size (about half a million people), a city's name counts after any place cue. */
+const LARGE_CITY_SIZE = 27;
+
+/** From this size (about 400,000), a first name is read as the city's unless cued. */
+const NOTED_CITY_SIZE = 26;
+
+/** From this size (about fifteen thousand), a town counts though written in lower case. */
+const TOWN_SIZE = 20;
+
+/** The gazetteer unpacked: numbers in flat arrays, and which places carry each name. */
+interface Gazetteer {
+  /** Lower-case name to the place's number, or numbers where a name is shared. */
+  readonly numbersByName: ReadonlyMap<string, number | readonly number[]>;
+  readonly regionNumbers: Uint16Array;
+  readonly sizes: Uint8Array;
+  readonly ordinaryWords: Uint8Array;
+  readonly regions: ReadonlyArray<{ readonly name: string; readonly country: string }>;
+  /** The longest name in words, so a search stops there. */
+  readonly longestNameWordCount: number;
+}
+
+/** The gazetteer, built on first use. */
+let builtGazetteer: Gazetteer | null = null;
+
+/** Unpack the bundled lines (`tools/encode-places.ts` packs them). */
+function gazetteer(): Gazetteer {
+  if (builtGazetteer) {
+    return builtGazetteer;
   }
-  const index = new Map<string, Place[]>();
+  const numbersByName = new Map<string, number | number[]>();
+  const regions: Array<{ name: string; country: string }> = [];
+  const regionNumbers: number[] = [];
+  const sizes: number[] = [];
+  const ordinaryWords: number[] = [];
+  let longestNameWordCount = 1;
   for (const line of PLACE_LINES.split("\n")) {
-    const [name, regionIndex, countryIndex, population, ordinaryWordFlag] = line.split("\t");
-    if (!name) {
-      continue;
+    const [country = "", region = "", encodedPlaces = ""] = line.split("\t");
+    regions.push({ name: region, country });
+    for (const encoded of encodedPlaces.split("|")) {
+      const isOrdinaryWord = encoded.endsWith("*");
+      const sizeIndex = encoded.length - (isOrdinaryWord ? 2 : 1);
+      const key = encoded.slice(0, sizeIndex).toLowerCase();
+      const placeNumber = sizes.length;
+      regionNumbers.push(regions.length - 1);
+      sizes.push(Number.parseInt(encoded.charAt(sizeIndex), 36));
+      ordinaryWords.push(isOrdinaryWord ? 1 : 0);
+      const known = numbersByName.get(key);
+      numbersByName.set(key, known === undefined ? placeNumber : [known, placeNumber].flat());
+      longestNameWordCount = Math.max(longestNameWordCount, key.split(" ").length);
     }
-    const place: Place = {
-      name,
-      region: REGION_NAMES[Number(regionIndex)] ?? "",
-      country: COUNTRY_NAMES[Number(countryIndex)] ?? "",
-      population: Number(population),
-      isOrdinaryWord: ordinaryWordFlag === "1",
-    };
-    const key = name.toLowerCase();
-    const list = index.get(key) ?? [];
-    list.push(place);
-    index.set(key, list);
-    longestNameWordCount = Math.max(longestNameWordCount, name.split(" ").length);
   }
-  placesByName = index;
-  return index;
+  builtGazetteer = {
+    numbersByName,
+    regions,
+    regionNumbers: Uint16Array.from(regionNumbers),
+    sizes: Uint8Array.from(sizes),
+    ordinaryWords: Uint8Array.from(ordinaryWords),
+    longestNameWordCount,
+  };
+  return builtGazetteer;
+}
+
+/** Every place of a name, the largest first; none when the gazetteer has no such name. */
+function placesNamed(name: string): Place[] {
+  const { numbersByName, regions, regionNumbers, sizes, ordinaryWords } = gazetteer();
+  const numbers = numbersByName.get(name.toLowerCase());
+  if (numbers === undefined) return [];
+  return [numbers]
+    .flat()
+    .map((placeNumber) => {
+      const region = regions[regionNumbers[placeNumber] ?? 0];
+      return {
+        name,
+        region: region?.name ?? "",
+        country: region?.country ?? "",
+        size: sizes[placeNumber] ?? 0,
+        isOrdinaryWord: ordinaryWords[placeNumber] === 1,
+      };
+    })
+    .sort((first, second) => second.size - first.size);
+}
+
+/** Whether a word is the name of a well-known city, as many first names are ("Charlotte"). */
+export function isNotedCity(name: string): boolean {
+  return (placesNamed(name)[0]?.size ?? 0) >= NOTED_CITY_SIZE;
+}
+
+/**
+ * Whether the place at a stretch of text is what the text asks about (a trip, the weather), or, on
+ * the contrary, the writer's own home, which is never kept for the question.
+ */
+export function placeRoleAt(text: string, span: TextRange): "own-home" | "subject" | "plain" {
+  if (OWN_HOME_CUE.test(textJustBefore(text, span.startIndex, 40))) return "own-home";
+  const { start, end } = sentenceAround(text, span.startIndex);
+  return TRAVEL_WORDS.test(text.slice(start, end)) ? "subject" : "plain";
 }
 
 /** A country as it reads after "in". */
@@ -104,13 +188,20 @@ export function countryDisplayName(country: string): string {
   return COUNTRY_DISPLAY_NAMES[country] ?? country;
 }
 
+/** Every region and country name, lower case, built on first use. */
+let builtRegionAndCountryNames: ReadonlySet<string> | null = null;
+
 /** Every region and country name, lower case, so the name detector can leave them alone. */
 export function regionAndCountryNames(): ReadonlySet<string> {
-  return new Set([
-    ...REGION_NAMES.map((name) => name.toLowerCase()),
-    ...COUNTRY_NAMES.map((name) => countryDisplayName(name).replace(/^the /, "").toLowerCase()),
-    ...Object.values(US_STATE_CODES).map((name) => name.toLowerCase()),
-  ]);
+  if (!builtRegionAndCountryNames) {
+    const names = new Set<string>(Object.values(US_STATE_CODES).map((name) => name.toLowerCase()));
+    for (const region of gazetteer().regions) {
+      names.add(region.name.toLowerCase());
+      names.add(countryDisplayName(region.country).replace(/^the /, "").toLowerCase());
+    }
+    builtRegionAndCountryNames = names;
+  }
+  return builtRegionAndCountryNames;
 }
 
 /** Whether a word may join a place's name inside it ("Stratford upon Avon", "Rio de Janeiro"). */
@@ -152,76 +243,90 @@ function regionAfter(
   return { length: commaAndWords[0].length, place: fits };
 }
 
+/** A region's name as a sentence takes it: "State of Berlin" is Berlin. */
+function regionDisplayName(region: string): string {
+  return region.replace(/^(?:State|Province|Region) of /, "").replace(/-Capital$/, "");
+}
+
 /** The ladder for a place: as written, its region (or country), its country. */
 function placeLadder(written: string, place: Place): string[] {
   const country = countryDisplayName(place.country);
-  const regionIsTheSamePlace =
-    place.region === "" || place.region.toLowerCase() === place.name.toLowerCase();
-  return regionIsTheSamePlace ? [written, country] : [written, place.region, country];
+  const region = regionDisplayName(place.region);
+  const regionSaysTheTown = region.toLowerCase().includes(place.name.toLowerCase());
+  return region === "" || regionSaysTheTown || region === country
+    ? [written, country]
+    : [written, region, country];
+}
+
+/** A run of words that the gazetteer has as a place, and the places it may be. */
+interface NamedRun {
+  readonly wordCount: number;
+  readonly candidates: readonly Place[];
+  readonly endIndex: number;
+}
+
+/** The longest run of words from a token on that is a place's name. */
+function longestNamedRun(
+  text: string,
+  tokens: readonly WordToken[],
+  position: number,
+  isLowerCaseAllowed: boolean,
+): NamedRun | null {
+  const firstToken = tokens[position];
+  if (!firstToken) return null;
+  const mostWords = Math.min(gazetteer().longestNameWordCount, tokens.length - position);
+  for (let wordCount = mostWords; wordCount >= 1; wordCount -= 1) {
+    const lastToken = tokens[position + wordCount - 1];
+    if (!lastToken || (!lastToken.isCapitalised && !isLowerCaseAllowed)) continue;
+    const written = text.slice(firstToken.startIndex, lastToken.endIndex);
+    if (written.includes("\n") || written.split(/\s+/).length !== wordCount) continue;
+    const inner = tokens.slice(position + 1, position + wordCount - 1);
+    if (
+      !isLowerCaseAllowed &&
+      inner.some((token) => !token.isCapitalised && !isNameJoiner(token))
+    ) {
+      continue;
+    }
+    const candidates = placesNamed(written);
+    if (candidates.length > 0) return { wordCount, candidates, endIndex: lastToken.endIndex };
+  }
+  return null;
 }
 
 /** Find the towns and cities in a text. */
 export function detectPlaces(text: string): DetectedSpan[] {
-  const index = gazetteer();
   const tokens = wordTokensOf(text);
   const spans: DetectedSpan[] = [];
   let tokenPosition = 0;
   while (tokenPosition < tokens.length) {
     const firstToken = tokens[tokenPosition];
-    if (!firstToken?.isCapitalised) {
-      tokenPosition += 1;
-      continue;
-    }
-    let matched: { wordCount: number; candidates: Place[]; endIndex: number } | null = null;
-    for (
-      let wordCount = Math.min(longestNameWordCount, tokens.length - tokenPosition);
-      wordCount >= 1;
-      wordCount -= 1
-    ) {
-      const lastToken = tokens[tokenPosition + wordCount - 1];
-      if (!lastToken?.isCapitalised) {
-        continue;
-      }
-      const words = tokens.slice(tokenPosition, tokenPosition + wordCount);
-      const inner = words.slice(1, -1);
-      if (inner.some((token) => !token.isCapitalised && !isNameJoiner(token))) {
-        continue;
-      }
-      const written = text.slice(firstToken.startIndex, lastToken.endIndex);
-      if (/[\n]/.test(written) || written.split(/\s+/).length !== wordCount) {
-        continue;
-      }
-      const candidates = index.get(written.toLowerCase());
-      if (candidates) {
-        matched = { wordCount, candidates, endIndex: lastToken.endIndex };
-        break;
-      }
-    }
+    if (!firstToken) break;
+    const before = textJustBefore(text, firstToken.startIndex, 24);
+    const isLowerCaseAllowed = !firstToken.isCapitalised && HOME_CUE.test(before);
+    const matched =
+      firstToken.isCapitalised || isLowerCaseAllowed
+        ? longestNamedRun(text, tokens, tokenPosition, isLowerCaseAllowed)
+        : null;
     if (!matched) {
       tokenPosition += 1;
       continue;
     }
-    const before = textJustBefore(text, firstToken.startIndex, 24);
     const regionNamed = regionAfter(text, matched.endIndex, matched.candidates);
-    const mostPopulous = [...matched.candidates].sort(
-      (first, second) => second.population - first.population,
-    )[0];
-    const place = regionNamed?.place ?? mostPopulous;
-    const hasCue = PLACE_CUE.test(before);
-    const hasStrongCue = STRONG_PLACE_CUE.test(before);
-    const needsStrongCue =
-      matched.candidates.every((candidate) => candidate.isOrdinaryWord) &&
-      (place?.population ?? 0) < LARGE_CITY_POPULATION;
-    const counts = regionNamed !== null || (needsStrongCue ? hasStrongCue : hasCue);
-    if (place && counts) {
+    const place = regionNamed?.place ?? matched.candidates[0];
+    const isAlwaysAWord = matched.candidates.every((candidate) => candidate.isOrdinaryWord);
+    const size = place?.size ?? 0;
+    const isCued = isLowerCaseAllowed
+      ? !isAlwaysAWord && size >= TOWN_SIZE
+      : (isAlwaysAWord && size < LARGE_CITY_SIZE ? STRONG_PLACE_CUE : PLACE_CUE).test(before);
+    const isLandmark = LANDMARK_AFTER.test(textJustAfter(text, matched.endIndex, 16));
+    if (place && !isLandmark && (regionNamed !== null || isCued)) {
       const endIndex = matched.endIndex + (regionNamed?.length ?? 0);
-      const written = text.slice(firstToken.startIndex, endIndex);
       spans.push({
         startIndex: firstToken.startIndex,
         endIndex,
         category: "place",
         kind: "generalised",
-        ladder: placeLadder(written, place),
+        ladder: placeLadder(text.slice(firstToken.startIndex, endIndex), place),
       });
     }
     tokenPosition += matched.wordCount;

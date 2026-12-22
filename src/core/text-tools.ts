@@ -3,6 +3,12 @@
  * position is in, and the words just before a position.
  */
 
+/** A stretch of a text: its first character, and one past its last. */
+export interface TextRange {
+  readonly startIndex: number;
+  readonly endIndex: number;
+}
+
 /** One word of the text and where it is. */
 export interface WordToken {
   /** The word as written, without a trailing possessive "'s". */
@@ -23,6 +29,9 @@ const WORD_PATTERN = /[\p{L}][\p{L}\p{M}\d'’.&-]*/gu;
 /** A possessive ending to set aside, so "Harvard's" is read as "Harvard". */
 const POSSESSIVE_PATTERN = /['’]s$/u;
 
+/** How far back, in characters, a word looks for the end of the sentence before it. */
+const SENTENCE_OPENING_CHARACTERS = 12;
+
 /** Split text into its words, with their positions. */
 export function wordTokensOf(text: string): WordToken[] {
   const tokens: WordToken[] = [];
@@ -39,7 +48,10 @@ export function wordTokensOf(text: string): WordToken[] {
       continue;
     }
     const firstCharacter = word.charAt(0);
-    const textBefore = text.slice(0, startIndex);
+    const textBefore = text.slice(
+      Math.max(0, startIndex - SENTENCE_OPENING_CHARACTERS),
+      startIndex,
+    );
     const opensSentence = /(?:^|[.!?]\s+|\n\s*|^\s*["“(]?)$/u.test(textBefore);
     tokens.push({
       text: word,
@@ -86,6 +98,32 @@ export function isInQuestion(text: string, index: number): boolean {
   const { start, end } = sentenceAround(text, index);
   const sentence = text.slice(start, end).trim();
   return sentence.endsWith("?") || QUESTION_OPENERS.test(sentence);
+}
+
+/**
+ * Which characters of a text are taken, so asking whether a stretch overlaps any of thousands of
+ * others costs the stretch's own length, not a walk through all of them.
+ */
+export class TextMask {
+  private readonly taken: Uint8Array;
+
+  constructor(textLength: number, ranges: Iterable<TextRange> = []) {
+    this.taken = new Uint8Array(textLength);
+    for (const range of ranges) this.add(range);
+  }
+
+  /** Take a stretch. */
+  add(range: TextRange): void {
+    this.taken.fill(1, range.startIndex, range.endIndex);
+  }
+
+  /** Whether any character of a stretch is taken. */
+  overlaps(range: TextRange): boolean {
+    for (let index = range.startIndex; index < range.endIndex; index += 1) {
+      if (this.taken[index] === 1) return true;
+    }
+    return false;
+  }
 }
 
 /** The text just before a position, at most a number of characters, within its line. */

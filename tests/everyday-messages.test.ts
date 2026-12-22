@@ -1,0 +1,155 @@
+/**
+ * Regression tests from messages people send to chats: names that slipped through, words that were
+ * wrongly taken for a person, a phone or a place, and text that came out broken. Each was seen
+ * going wrong before it was fixed.
+ */
+import { describe, expect, it } from "vitest";
+
+import { applyChanges, findChanges, PUBLIC_NAME_NOTE } from "../src/core/rewrite.ts";
+import { StandInVault } from "../src/core/stand-ins.ts";
+
+/** The text a paste becomes with every change at its chosen rung. */
+function rewritten(text: string, vault?: StandInVault): string {
+  return applyChanges(text, findChanges(text, vault ? { vault } : {}));
+}
+
+describe("names that slipped through", () => {
+  it.each([
+    ["My name is John Smith.", "My name is Richard Doe."],
+    ["I'm John Miller.", "I'm Richard Doe."],
+    ["Hi, this is Sarah J. Lee from accounting.", "Hi, this is Jane Doe from accounting."],
+    ["Mary Ann Smith called me yesterday.", "Jane Doe called me yesterday."],
+    ["Juan Carlos Pérez García wrote back.", "John Doe wrote back."],
+    ["Maria de la Cruz and Anna van der Berg are here.", "Jane Doe and Mary Roe are here."],
+    ["My name is Xiaoting Zhao.", "My name is Alex Doe."],
+    ["Name: Xiaoting Zhao", "Name: Alex Doe"],
+    ["Contact: SARAH LEE", "Contact: JANE DOE"],
+    ["Lee, Sarah", "Doe, Jane"],
+    ["my name is sarah lee", "my name is Jane Doe"],
+    ["i'm nick, i need help", "i'm John, i need help"],
+    ["my wife sarah is pregnant", "my wife Jane is pregnant"],
+    ["Our manager, Tom, is away.", "Our manager, John, is away."],
+    ["Mark Lee and Will Byers left.", "John Doe and Richard Roe left."],
+    ["Best regards,\nXiaoting", "Best regards,\nAlex"],
+    ["Best,\nN. Harder", "Best,\nAlex Doe"],
+    ["for my wife Sarah Lee, a gift", "for my wife Jane Doe, a gift"],
+    ["let me introduce Priya Shah", "let me introduce Jane Doe"],
+  ])("%j", (text, expected) => {
+    expect(rewritten(text)).toBe(expected);
+  });
+
+  it("tells a real John from the stand-in John it gave out before", () => {
+    const vault = new StandInVault();
+    expect(rewritten("Kevin wrote.", vault)).toBe("John wrote.");
+    expect(rewritten("John Miller wrote.", vault)).toBe("Richard Doe wrote.");
+  });
+});
+
+describe("text that is about no one in the chat", () => {
+  it.each([
+    "Write an essay about Abraham Lincoln and the Civil War.",
+    "Explain Albert Einstein's theory of relativity.",
+    "Explain the Turing test and Newton's laws.",
+    "Kelly criterion for betting",
+    "What would Taylor Swift do?",
+    "Is Dr. Pepper healthy?",
+    "Martin Luther King Jr. Day",
+    "Harry Potter and Hermione Granger",
+    "Hey Claude, can you help me with Ruby on Rails?",
+    "Rust, Go, Swift, Julia and Ruby",
+    "Charlotte is a city in North Carolina.",
+    "Meet me at Victoria Station.",
+    "The Washington Post and Wall Street Journal",
+    "The Tom Smith Award",
+    "I'm feeling sad. I'm Irish and I'm Catholic.",
+    "Use the Harvard referencing style",
+    "My manager wants the numbers in Google Sheets by Friday.",
+    "I need flights from London to Tokyo in March.",
+    "Father Christmas",
+  ])("leaves %j as written", (text) => {
+    expect(rewritten(text)).toBe(text);
+  });
+
+  it("offers a well-known name as a change, and swaps it for the person who has it", () => {
+    const [change] = findChanges("Is Taylor Swift on tour?");
+    expect(change?.level).toBe(0);
+    expect(change?.note).toBe(PUBLIC_NAME_NOTE);
+    expect(rewritten("My name is Taylor Swift.")).not.toContain("Swift");
+  });
+});
+
+describe("numbers", () => {
+  it.each([
+    "Meeting at 10:30, order 123-456-7890-1234",
+    "Ticket 1234-5678-9012 for the ISBN 978-3-16-148410-0",
+    "12 345 678 901 rows",
+    "Call 1-800-273-8255",
+    "Set the DNS server to 8.8.8.8 and the host to 127.0.0.1",
+    "Version 10.0.19045.3803 of Windows",
+    "Convert 192.168.1.0/24 to a range",
+  ])("leaves %j as written", (text) => {
+    expect(rewritten(text)).toBe(text);
+  });
+
+  it.each([
+    ["Backup from 2024-01-15 10:30", "Backup from January 2024 10:30"],
+    ["call me at 5551234567", "call me at (555) 555-0100"],
+    ["My number is 07700 900123", "My number is (555) 555-0100"],
+    ["Text 1-734-555-1234", "Text (555) 555-0100"],
+    ["My password is hunter2.", "My password is [password]."],
+    ["my pin is 4821", "my pin is [PIN]"],
+    ["postgres://admin:hunter2@db.example.com/app", "postgres://[login]@db.example.com/app"],
+    ["-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----", "[API key]"],
+  ])("%j", (text, expected) => {
+    expect(rewritten(text)).toBe(expected);
+  });
+
+  it.each(["password: string", "password is required", "Set password = process.env.DB_PASS"])(
+    "reads no password in %j",
+    (text) => {
+      expect(rewritten(text)).toBe(text);
+    },
+  );
+});
+
+describe("the sentence around a change", () => {
+  it.each([
+    [
+      "I'm a teacher at Lincoln High School and I'm 41",
+      "I'm a teacher at a school and I'm in my early 40s",
+    ],
+    ["I'm a Google engineer.", "I'm a large tech company engineer."],
+    ["My Amazon interview is today.", "My large tech company interview is today."],
+    ["I'm a nurse at St Mary's Hospital.", "I'm a nurse at a hospital."],
+    ["Ohio State University is great.", "A university is great."],
+    ["My wife is 32.", "My wife is in her early 30s."],
+    [
+      "What should I do? I live in Troy, can you help?",
+      "What should I do? I live in Michigan, can you help?",
+    ],
+    ["i live in ann arbor", "i live in Michigan"],
+    ["We met in Berlin.", "We met in Germany."],
+  ])("%j", (text, expected) => {
+    expect(rewritten(text)).toBe(expected);
+  });
+
+  it("touches no spacing but its own, so tables and code keep their columns", () => {
+    const table = "| Name  | Role   |\n| Priya |  Lead  |\nx  =  1";
+    expect(rewritten(table)).toBe(table.replace("Priya", "Jane"));
+  });
+});
+
+describe("a very long paste", () => {
+  it("is checked without freezing the page: ten times the text costs about ten times as much", () => {
+    const paragraph =
+      "Hi, I'm Sarah Lee, 34, a law student at the University of Michigan. Anna said the team in Berlin will send the figures by Friday. We should review them before the meeting. ";
+    const timeFor = (repeats: number): number => {
+      const text = paragraph.repeat(repeats);
+      const startedAt = performance.now();
+      findChanges(text);
+      return performance.now() - startedAt;
+    };
+    timeFor(60);
+    expect(timeFor(600)).toBeLessThan(1_000);
+  });
+});

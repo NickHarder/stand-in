@@ -30,6 +30,9 @@ const STAND_IN_SURNAMES: readonly string[] = [
 /** The stand-in email addresses' domain, reserved for examples (RFC 2606). */
 const EXAMPLE_DOMAIN = "example.com";
 
+/** How many numbers are kept for fiction: (555) 555-0100 to 555-0199. */
+const FICTIONAL_PHONE_COUNT = 100;
+
 /** Lower case, with runs of space as one, for comparing names and identifiers. */
 function normalised(text: string): string {
   return text.trim().replace(/\s+/g, " ").toLowerCase();
@@ -53,6 +56,9 @@ export class StandInVault {
   private readonly otherStandIns = new Map<string, string>();
   /** Stand-in to original, for every swap, the people's full and partial names included. */
   private readonly originalsByStandIn = new Map<string, string>();
+  /** How many emails and phone numbers have been handed out. */
+  private emailCount = 0;
+  private phoneCount = 0;
   /** How many identifiers of each label have been handed out. */
   private readonly identifierCounts = new Map<string, number>();
   /** Words of the text being rewritten, which no stand-in may reuse. */
@@ -160,9 +166,8 @@ export class StandInVault {
     if (known) {
       return known;
     }
-    const emailCount = [...this.otherStandIns.values()].filter((value) =>
-      value.endsWith(`@${EXAMPLE_DOMAIN}`),
-    ).length;
+    const emailCount = this.emailCount;
+    this.emailCount += 1;
     const localParts = ["jane.doe", "john.doe", "alex.roe", "sam.roe"];
     const localPart = localParts[emailCount] ?? `person${emailCount + 1}`;
     const standIn = `${localPart}@${EXAMPLE_DOMAIN}`;
@@ -178,10 +183,12 @@ export class StandInVault {
     if (known) {
       return known;
     }
-    const phoneCount = [...this.otherStandIns.values()].filter((value) =>
-      value.startsWith("(555)"),
-    ).length;
-    const standIn = `(555) 555-01${String(phoneCount).padStart(2, "0")}`;
+    const phoneCount = this.phoneCount;
+    this.phoneCount += 1;
+    const standIn =
+      phoneCount < FICTIONAL_PHONE_COUNT
+        ? `(555) 555-01${String(phoneCount).padStart(2, "0")}`
+        : `[phone number ${phoneCount + 1}]`;
     this.otherStandIns.set(key, standIn);
     this.remember(standIn, phone);
     return standIn;
