@@ -233,6 +233,22 @@ const LOCAL_NAMES: Readonly<Record<string, string>> = {
 /** The months that are also towns: "from March" is a time. */
 const MONTHS = /^(?:march|may|april|august|june|july)$/;
 
+/** States, provinces and home nations whose name alone says no more than a region: "Ontario". */
+const WIDE_REGIONS: ReadonlySet<string> = new Set([
+  ...Object.values(US_STATE_CODES).map((state) => state.toLowerCase()),
+  ..."ontario|alberta|manitoba|saskatchewan|nova scotia|new brunswick|newfoundland".split("|"),
+  ..."victoria|queensland|tasmania|england|scotland|wales|northern ireland".split("|"),
+]);
+
+/**
+ * Whether a name alone is a state's or a country's, though a town far away shares it: "Arizona" is
+ * no village in Honduras. A city as large as New York is the city.
+ */
+function isAStateOrCountry(name: string, largest: Place | undefined): boolean {
+  if ((largest?.size ?? 0) >= LARGE_CITY_SIZE) return false;
+  return WIDE_REGIONS.has(name.toLowerCase()) || countryNames().has(name.toLowerCase());
+}
+
 /** Every place of a name, the largest first; none when the gazetteer has no such name. */
 function placesNamed(name: string): Place[] {
   const { numbersByName, regions, regionNumbers, sizes, ordinaryWords } = gazetteer();
@@ -285,6 +301,19 @@ export function countryDisplayName(country: string): string {
 
 /** Every region and country name, lower case, built on first use. */
 let builtRegionAndCountryNames: ReadonlySet<string> | null = null;
+
+/** Every country's name, lower case, built on first use. */
+let builtCountryNames: ReadonlySet<string> | null = null;
+
+/** Every country's name, lower case. */
+function countryNames(): ReadonlySet<string> {
+  builtCountryNames ??= new Set(
+    gazetteer().regions.map(({ country }) =>
+      countryDisplayName(country).replace(/^the /, "").toLowerCase(),
+    ),
+  );
+  return builtCountryNames;
+}
 
 /** Every region and country name, lower case, so the name detector can leave them alone. */
 export function regionAndCountryNames(): ReadonlySet<string> {
@@ -452,6 +481,13 @@ export function detectPlaces(text: string): DetectedSpan[] {
     }
     const regionNamed = regionAfter(text, matched.endIndex, matched.candidates, isLowerCaseAllowed);
     const place = regionNamed?.place ?? matched.candidates[0];
+    if (
+      regionNamed === null &&
+      isAStateOrCountry(text.slice(firstToken.startIndex, matched.endIndex), matched.candidates[0])
+    ) {
+      tokenPosition += matched.wordCount;
+      continue;
+    }
     const isAlwaysAWord = matched.candidates.every((candidate) => candidate.isOrdinaryWord);
     const size = place?.size ?? 0;
     const written = text.slice(firstToken.startIndex, matched.endIndex);
