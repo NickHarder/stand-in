@@ -16,9 +16,9 @@ import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 
 import {
+  type CloseUp,
   type PictureBox,
   POPUP_WIDTH_PIXELS,
-  type PromoShots,
   takePromoShots,
 } from "./promo-shots.ts";
 import {
@@ -57,6 +57,11 @@ function cssWidthOf(png: Buffer): number {
   return png.readUInt32BE(16) / 2;
 }
 
+/** A message box as a card with the box's own round corners, so none of the page shows. */
+function roundedCard(dataUrl: string, widthPixels: number): string {
+  return `<img alt="" class="card" src="${dataUrl}" style="display:block;width:${widthPixels}px;border-radius:30px">`;
+}
+
 /**
  * The message box without Stand-In above the box with it, each under a label as in the family's
  * side-by-side frame: a chat's box is wide and short, so the two stack.
@@ -71,22 +76,28 @@ function stackedBeforeAfter(
     `<span style="display:inline-block;margin:0 0 10px;padding:6px 14px;border-radius:8px;
       background:${background};color:#fff;font-size:18px;font-weight:700">${text}</span>`;
   return `<div style="display:flex;flex-direction:column;gap:26px">
-    <div>${label(`Without ${member.name}`, familyColors.muted)}${cardPicture(beforeDataUrl, widthPixels, 400)}</div>
-    <div>${label(`With ${member.name}`, member.deepAccent)}${cardPicture(afterDataUrl, widthPixels, 400)}</div>
+    <div>${label(`Without ${member.name}`, familyColors.muted)}${roundedCard(beforeDataUrl, widthPixels)}</div>
+    <div>${label(`With ${member.name}`, member.deepAccent)}${roundedCard(afterDataUrl, widthPixels)}</div>
   </div>`;
 }
 
-/** The message box without Stand-In, enlarged, each detail that points to the person lit. */
-function markedBoxHtml(shots: PromoShots): string {
-  const scale = 1.5;
-  const marks = shots.detailBoxesOnPage
+/** How large the close-up message box is drawn in the first screenshot. */
+const CLOSE_UP_SCALE = 1.5;
+
+/** The corner of the demo page's message box, in CSS pixels of a close-up picture. */
+const CLOSE_UP_CORNER_PIXELS = 34;
+
+/** The message box without Stand-In, close up, each detail that points to the person lit. */
+function markedBoxHtml({ boxWithout, boxOnPage, detailBoxesOnPage }: CloseUp): string {
+  const scale = CLOSE_UP_SCALE;
+  const marks = detailBoxesOnPage
     .map(
       (box: PictureBox) =>
-        `<div style="position:absolute;left:${(box.x - shots.boxOnPage.x - 2) * scale}px;top:${(box.y - shots.boxOnPage.y) * scale}px;width:${(box.width + 4) * scale}px;height:${(box.height + 3) * scale}px;background:rgba(201,163,230,.55);border-bottom:4px solid ${ACCENT_COLOR};border-radius:6px;mix-blend-mode:multiply"></div>`,
+        `<div style="position:absolute;left:${(box.x - boxOnPage.x - 1) * scale}px;top:${(box.y - boxOnPage.y) * scale}px;width:${(box.width + 4) * scale}px;height:${(box.height + 3) * scale}px;background:rgba(201,163,230,.55);border-bottom:5px solid ${ACCENT_COLOR};border-radius:8px;mix-blend-mode:multiply"></div>`,
     )
     .join("");
-  return `<div class="card" style="position:relative;overflow:hidden;width:${cssWidthOf(shots.boxWithout) * scale}px">
-    <img alt="" src="${dataAddressOf(shots.boxWithout)}" style="display:block;width:100%">${marks}</div>`;
+  return `<div class="card" style="position:relative;overflow:hidden;border-radius:${CLOSE_UP_CORNER_PIXELS * scale}px;width:${cssWidthOf(boxWithout) * scale}px">
+    <img alt="" src="${dataAddressOf(boxWithout)}" style="display:block;width:100%">${marks}</div>`;
 }
 
 /** What the privacy screenshot says, each true for everyone and checkable in the code. */
@@ -152,7 +163,7 @@ async function main(): Promise<void> {
         fontFaceCss,
         "You\u2019re about to tell a chatbot all this.",
         `${shots.detailBoxesOnPage.length} details about you, lit up. Stand-In catches them first.`,
-        markedBoxHtml(shots),
+        markedBoxHtml(shots.closeUp),
       ),
     ),
   );
@@ -182,11 +193,11 @@ async function main(): Promise<void> {
       screenshotPage(
         fontFaceCss,
         "Choose how much it asks, chat by chat.",
-        null,
+        "Preview shows each change. Auto makes them, with Undo.",
         cardPicture(
           dataAddressOf(shots.popupPreview),
           POPUP_WIDTH_PIXELS * 2.2,
-          pictureAreaHeightInPixels.headlineOnly,
+          pictureAreaHeightInPixels.withSubline,
         ),
       ),
     ),

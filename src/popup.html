@@ -95,6 +95,25 @@
       #not-a-chat {
         color: var(--muted);
       }
+      /* A tab that is not being checked: said in full ink, beside the accent. */
+      #warning {
+        margin: 8px 0;
+        padding-left: 10px;
+        border-left: 3px solid var(--accent);
+      }
+      #reload {
+        font: inherit;
+        padding: 0.15rem 0.7rem;
+        border: 1px solid var(--accent);
+        border-radius: 1rem;
+        background: transparent;
+        color: var(--accent);
+        cursor: pointer;
+      }
+      #reload:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+      }
       /* The family's foot: quiet links over a hairline, the same order in every popup. */
       footer {
         display: flex;
@@ -128,6 +147,10 @@
           </fieldset>
         </div>
         <p id="hint" role="status"></p>
+        <p id="warning" role="alert" hidden>
+          <span id="warning-text"></span>
+          <button type="button" id="reload">Reload</button>
+        </p>
         <p id="trackers"></p>
       </section>
       <section id="not-a-chat" hidden>

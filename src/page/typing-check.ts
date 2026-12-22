@@ -16,7 +16,7 @@ import { anyChangeMade } from "../core/rewrite.ts";
 import type { Change } from "../core/types.ts";
 import {
   type Composer,
-  composerOf,
+  composerOfEvent,
   composerText,
   insertAtNewSelection,
   selectWholeComposer,
@@ -91,7 +91,32 @@ function isSendButton(element: HTMLElement, composer: Composer | null): boolean 
   if (SEND_BUTTON_WORDS.test(describing)) return true;
   const isSubmit = element.getAttribute("type") === "submit";
   const form = element.closest("form");
-  return isSubmit && form !== null && composer !== null && form.contains(composer);
+  if (isSubmit && form !== null && composer !== null && form.contains(composer)) return true;
+  return composer !== null && isTheLastUnnamedButton(element, composer);
+}
+
+/** Whether a button says in no way what it does: no label, title, test id or words. */
+function isUnnamed(button: HTMLElement): boolean {
+  const names = ["aria-label", "aria-labelledby", "title", "data-testid"];
+  return !names.some((name) => button.getAttribute(name)) && button.innerText.trim() === "";
+}
+
+/**
+ * Whether a button is the send button by where it stands: only an icon, the last button around the
+ * box, and none of those buttons says that it sends. A chat that drops its labels in a new layout
+ * would otherwise let a message past; a wrong guess costs a look at the panel.
+ */
+function isTheLastUnnamedButton(element: HTMLElement, composer: Composer): boolean {
+  if (!isUnnamed(element)) return false;
+  let around = composer.parentElement;
+  while (around && !around.contains(element)) around = around.parentElement;
+  if (!around || around === composer.ownerDocument.body) return false;
+  const buttons = [...around.querySelectorAll<HTMLElement>('button, [role="button"]')];
+  const saysItSends = (button: HTMLElement): boolean =>
+    SEND_BUTTON_WORDS.test(
+      `${button.getAttribute("aria-label") ?? ""} ${button.getAttribute("title") ?? ""} ${button.getAttribute("data-testid") ?? ""}`,
+    );
+  return buttons.at(-1) === element && !buttons.some(saysItSends);
 }
 
 /** Start checking typing on a chat page. */
@@ -306,7 +331,7 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
 
   /** Follow the box being written in: its marks come once typing pauses. */
   const onInput = (event: Event): void => {
-    const target = event.isTrusted ? composerOf(event.target) : null;
+    const target = event.isTrusted ? composerOfEvent(event) : null;
     if (!target) return;
     composer = target;
     drawMarksAfterPause();
@@ -314,7 +339,7 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
 
   /** Follow the box the person goes to. */
   const onFocus = (event: FocusEvent): void => {
-    const target = composerOf(event.target);
+    const target = composerOfEvent(event);
     if (!target) return;
     composer = target;
     drawMarksSoon();
@@ -324,7 +349,7 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
   const onEnter = (event: KeyboardEvent): void => {
     const isASend = event.key === "Enter" && !event.shiftKey && !event.altKey;
     if (!isASend || !event.isTrusted || event.isComposing) return;
-    const target = composerOf(event.target);
+    const target = composerOfEvent(event);
     if (!target || !needs.isOn() || needs.panel().isOpen()) return;
     composer = target;
     const { ctrlKey, metaKey } = event;
@@ -337,8 +362,10 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
   /** Hold a message sent by the chat's button. */
   const onClick = (event: MouseEvent): void => {
     if (!event.isTrusted) return;
-    const element = event.target instanceof Element ? event.target : null;
-    const button = element?.closest<HTMLElement>('button, [role="button"], input[type="submit"]');
+    const element = event.composedPath()[0];
+    const button = (element instanceof Element ? element : null)?.closest<HTMLElement>(
+      'button, [role="button"], input[type="submit"]',
+    );
     const target = composer?.isConnected ? composer : null;
     if (!button || !target || !isSendButton(button, target)) return;
     if (!needs.isOn() || needs.panel().isOpen()) return;
