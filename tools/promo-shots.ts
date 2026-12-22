@@ -1,11 +1,11 @@
 /**
- * Take the pictures Stand-In's store images and promo videos show, from the real, built extension
+ * Take the pictures Stand-In's store images show, from the real, built extension
  * (`dist/`), in Playwright's Chromium, on the made-up chat page `store/demo-chat.html`: the paste
  * as it goes in without Stand-In; the preview panel Stand-In opens over it; the panel after a
  * change is kept and another is made vaguer; the message box with the changes pasted; the popup in
  * Preview and in Auto; and the welcome page. The demo page is served at a chat address so the
  * extension acts on it, and every other request is refused, so nothing reaches a chat site.
- * `tools/make-store-images.ts` and `tools/make-promo-videos.ts` frame them.
+ * `tools/make-store-images.ts` frames them.
  */
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,9 +55,8 @@ export interface PictureBox {
 
 /** The message box in a narrow window and enlarged, so a picture's text can be read when small. */
 export interface CloseUp {
-  /** The message box with the paste in, without Stand-In and with it. */
+  /** The message box with the paste in, without Stand-In. */
   readonly boxWithout: Buffer;
-  readonly boxWith: Buffer;
   /** Where the message box and each of `DEMO_DETAILS` are on the page without Stand-In. */
   readonly boxOnPage: PictureBox;
   readonly detailBoxesOnPage: readonly PictureBox[];
@@ -77,7 +76,7 @@ export interface PromoShots {
   /** The message box alone, without Stand-In and with it. */
   readonly boxWithout: Buffer;
   readonly boxWith: Buffer;
-  /** The same two, close up. */
+  /** The box without Stand-In, close up. */
   readonly closeUp: CloseUp;
   /** The panel alone, as it opens, and after "34" is kept and "Boise" made vaguer. */
   readonly panel: Buffer;
@@ -100,17 +99,7 @@ export interface PromoShots {
   /** The popup's size, and its Auto button on it. */
   readonly popupSize: { readonly width: number; readonly height: number };
   readonly autoButtonOnPopup: PictureBox;
-  /** The message box as the first words of the demo text are typed, a picture after each word,
-   * close up, with Stand-In's live marks and its count above the box; all taken in `typingClip`. */
-  readonly typingFrames: readonly Buffer[];
-  readonly typingClip: PictureBox;
 }
-
-/** How much of the demo text the typing pictures type: up to the son's age. */
-export const TYPED_TEXT = DEMO_PASTE.slice(0, DEMO_PASTE.indexOf("(8)") + 3);
-
-/** The room above the message box the typing pictures keep, for Stand-In's count badge. */
-const BADGE_ROOM_PIXELS = 40;
 
 /** Thrown when the extension does not act on the demo page, so nothing is drawn without it. */
 class ExtensionNotActingError extends Error {
@@ -191,20 +180,6 @@ async function detailBoxesOf(page: Page): Promise<PictureBox[]> {
       return { x: rectangle.x, y: rectangle.y, width: rectangle.width, height: rectangle.height };
     });
   }, DEMO_DETAILS);
-}
-
-/** The message box after Stand-In's panel is accepted, as a picture. */
-async function changedBox(context: BrowserContext, isCloseUp: boolean): Promise<Buffer> {
-  const page = await chatWithPaste(context, isCloseUp);
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(
-    () => document.getElementById("composer")?.textContent?.includes("Jane Doe") === true,
-  );
-  await page.mouse.move(0, 0);
-  await page.waitForTimeout(200);
-  const picture = await page.screenshot({ clip: grown(await boxOf(page, ".box"), 1) });
-  await page.close();
-  return picture;
 }
 
 /** One node of the DOM as the DevTools protocol gives it, shadow roots included. */
@@ -415,37 +390,6 @@ export async function takePromoShots(): Promise<PromoShots> {
     });
     await changedPage.close();
 
-    const closeBoxWith = await changedBox(extensionContext, true);
-
-    // Typing, not pasting: a picture after each word, once the live marks have caught up.
-    const typingPage = await extensionContext.newPage();
-    await typingPage.setViewportSize(CHAT_VIEWPORT);
-    await typingPage.goto(DEMO_CHAT_ADDRESS, { waitUntil: "load" });
-    await typingPage.click("#composer");
-    await typingPage.mouse.move(0, 0);
-    // The page around the box is left out, so the box sits on the stage as it grows.
-    await typingPage.addStyleTag({
-      content: `${CLOSE_UP_CSS} html, body, body * { background-color: transparent; }`,
-    });
-    await typingPage.evaluate(() => {
-      for (const element of document.querySelectorAll<HTMLElement>(".box, .box *")) {
-        element.style.removeProperty("background-color");
-      }
-    });
-    const typingClip = {
-      x: closeBoxOnPage.x - 1,
-      y: closeBoxOnPage.y - 1 - BADGE_ROOM_PIXELS,
-      width: closeBoxOnPage.width + 2,
-      height: closeBoxOnPage.height + 2 + BADGE_ROOM_PIXELS,
-    };
-    const typingFrames: Buffer[] = [];
-    for (const word of TYPED_TEXT.split(/(?<= )/)) {
-      await typingPage.keyboard.type(word, { delay: 8 });
-      await typingPage.waitForTimeout(320);
-      typingFrames.push(await typingPage.screenshot({ clip: typingClip, omitBackground: true }));
-    }
-    await typingPage.close();
-
     const popup = await popupOnTheChat(extensionContext, extensionId);
     const popupPreview = await pictureOfPopup(popup);
     const popupHeightPixels = await popup.evaluate(() => document.body.scrollHeight);
@@ -473,7 +417,6 @@ export async function takePromoShots(): Promise<PromoShots> {
       boxWith,
       closeUp: {
         boxWithout: closeBoxWithout,
-        boxWith: closeBoxWith,
         boxOnPage: closeBoxOnPage,
         detailBoxesOnPage: closeDetailBoxes,
       },
@@ -493,8 +436,6 @@ export async function takePromoShots(): Promise<PromoShots> {
       },
       popupSize: { width: POPUP_WIDTH_PIXELS, height: popupHeightPixels },
       autoButtonOnPopup,
-      typingFrames,
-      typingClip,
     };
   } finally {
     await extensionContext.close();

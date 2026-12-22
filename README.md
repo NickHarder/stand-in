@@ -60,7 +60,7 @@ npm run build                                   # dist/, to load unpacked at chr
 npm run package                                 # stand-in-<version>.zip for the Web Store
 node tools/make-icons.ts                        # redraw the PNG icons from src/icons/*.svg
 node tools/make-store-images.ts                 # after a build: the store screenshots and tiles
-node tools/make-promo-videos.ts                 # after a build: the trailer and the two 15-second cuts
+node tools/make-promo-videos.ts                 # the trailer and the two 15-second cuts
 ```
 
 ## Layout
