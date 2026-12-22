@@ -89,9 +89,44 @@ function startLexical(): void {
   });
 }
 
+/**
+ * An editor that keeps its own copy of the text and changes it only on `beforeinput` and `paste`, as
+ * Slate does: what it shows is never read back, so text that skips those events is not sent.
+ */
+function startOwnCopy(): void {
+  let copy = "";
+  place.contentEditable = "true";
+  place.id = "composer";
+  const typeIn = (event: Event, text: string): void => {
+    event.preventDefault();
+    const selection = getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(place);
+    if (selection?.anchorNode)
+      range.setEnd(selection.getRangeAt(0).startContainer, selection.getRangeAt(0).startOffset);
+    const start = range.toString().length;
+    const end = start + (selection?.toString().length ?? 0);
+    copy = copy.slice(0, start) + text + copy.slice(end);
+    place.textContent = copy;
+    if (place.firstChild) selection?.collapse(place.firstChild, start + text.length);
+  };
+  place.addEventListener("beforeinput", (event) => typeIn(event, event.data ?? ""));
+  place.addEventListener("paste", (event) =>
+    typeIn(event, event.clipboardData?.getData("text/plain") ?? ""),
+  );
+  place.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    sentMessages.push(copy);
+    copy = "";
+    place.textContent = "";
+  });
+}
+
 const starters: Readonly<Record<string, () => void>> = {
   prosemirror: startProseMirror,
   quill: startQuill,
   lexical: startLexical,
+  "own-copy": startOwnCopy,
 };
 starters[location.pathname.slice(1)]?.();

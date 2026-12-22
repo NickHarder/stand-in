@@ -70,6 +70,7 @@ const NEVER_A_NAME = new Set([
   "British",
   "Indian",
   "Claude",
+  "Santa",
   "Gemini",
   "ChatGPT",
   "Copilot",
@@ -123,11 +124,11 @@ function firstNames(): Map<string, FirstNameFacts> {
 
 /** Titles before a surname. */
 const TITLE_PATTERN =
-  /^(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Professor|Judge|Coach|Officer|Detective|Sgt|Capt|Rev|Father|Sister)\.?$/;
+  /^(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Professor|Principal|Judge|Coach|Officer|Detective|Sgt|Capt|Rev|Father|Sister)\.?$/;
 
 /** A relative, a friend or somebody met through work or a tenancy. */
 const RELATION =
-  "wife|husband|partner|spouse|friend|best friend|son|daughter|kid|child|baby|boss|manager|coworker|co-worker|colleague|mom|mum|mother|dad|father|brother|sister|cousin|aunt|uncle|niece|nephew|grandma|grandpa|grandmother|grandfather|girlfriend|boyfriend|fianc[eé]e?|roommate|flatmate|housemate|neighbou?r|patient|student|teacher|tutor|therapist|landlord|landlady|ex|ex-wife|ex-husband|stepson|stepdaughter|supervisor";
+  "wife|husband|partner|spouse|friend|best friend|son|daughter|kid|child|baby|boss|manager|coworker|co-worker|colleague|mom|mum|mother|dad|father|brother|sister|cousin|aunt|uncle|niece|nephew|grandma|grandpa|grandmother|grandfather|girlfriend|boyfriend|gf|bf|fianc[eé]e?|roommate|flatmate|housemate|neighbou?r|patient|student|teacher|tutor|therapist|landlord|landlady|ex|ex-wife|ex-husband|stepson|stepdaughter|supervisor";
 
 /** "my wife", "Sarah's brother," just before a name: whoever it is, it is a person. */
 const RELATION_CUE = new RegExp(
@@ -138,6 +139,23 @@ const RELATION_CUE = new RegExp(
 /** "my name is", "Name:": what follows is a name, whether the lists know it or not. */
 const NAMING_CUE =
   /(?:\b(?:me llamo|mi nombre es|ich heiße|mein Name ist|je m['’]appelle|mi chiamo|meu nome é|me chamo)\s+|\b(?:my|his|her|their)\s+(?:full |real |first |last |legal |maiden )?name(?:\s+is|['’]s)\s+|\bname['’]s\s+|^\s*(?:[-*•]\s*)?(?:full |first |last |legal |client |patient |employee |applicant )?(?:name|surname)\s*:\s*)$/i;
+
+/** "Hey Priyanka," opens a letter or a chat message: a name, whether the lists know it or not. */
+const GREETING_CUE = /(?:^|[\n"“:>])\s*(?:Hi|Hey|Hello|Dear)\s+$/;
+
+/** Those a greeting names that are nobody in particular. */
+const NOT_GREETED_BY_NAME =
+  /^(?:All|Everyone|Everybody|Team|Folks|Guys|Friends?|There|Sir|Madam|Hiring|Customer|Customers|Colleagues?|Neighbou?rs?|Parents?|Students?|Members?|Recruiter|Support|Chat|Assistant|Bot|Both|Again|Diary|World|Kitty|Santa)$/i;
+
+/** A message that asks for names to give: the names in it are words, not people. */
+const CHOOSING_A_NAME =
+  /\b(?:baby|boy|girl|dog|cat|puppy|kitten|pet|character)s?['’]? names?\b|\bnames? for (?:an?|my|our|the|his|her)\b/i;
+
+/** "a novel by", "Dune by" where a message is about books, films or songs: an author, not a contact. */
+const AUTHOR_CUE =
+  /\p{Lu}[\p{L}\d'’:-]*\s+by\s+$|\b(?:book|novel|film|movie|song|poem|album|essay|play|painting)s?\s+by\s+$/u;
+const WORK_OF_ART_WORDS =
+  /\b(?:books?|novels?|films?|movies?|songs?|poems?|poets?|albums?|authors?|read|reading|playlists?|recommendations?|series|paintings?)\b/i;
 
 /** Words before a first name alone that say it is a person: strong enough for any name. */
 const PERSON_CUE =
@@ -325,6 +343,7 @@ export function detectNames(
     return 0;
   };
 
+  const isChoosingAName = CHOOSING_A_NAME.test(text);
   let position = 0;
   while (position < tokens.length) {
     const token = tokens[position];
@@ -398,14 +417,24 @@ export function detectNames(
       continue;
     }
 
-    const isNamed = NAMING_CUE.test(before);
+    const isGreeted =
+      GREETING_CUE.test(before) &&
+      /^\s*(?:,|\n)/.test(after) &&
+      !NOT_GREETED_BY_NAME.test(token.text);
+    const isNamed = NAMING_CUE.test(before) || isGreeted;
+    if (run && AUTHOR_CUE.test(before) && WORK_OF_ART_WORDS.test(text)) {
+      position += run.wordCount;
+      continue;
+    }
     const isRelated = RELATION_CUE.test(before);
     const isASignature =
       /^\s*$/.test(before) &&
       /^\s*(?:\n|$)/.test(textJustAfter(text, runEnd.endIndex, 4)) &&
       SIGN_OFF_PATTERN.test(text.slice(Math.max(0, token.startIndex - 40), token.startIndex));
     const isAnInitialToSign = isASignature && run !== null && /^[A-Z]\.?$/.test(token.text);
+    const isAnAbbreviation = given === undefined && /^[A-Z]{2,3}$/.test(token.text);
     const isSaidToBeAName =
+      !isAnAbbreviation &&
       (isNamed || isRelated || isASignature) &&
       (canBeSurname(token) || isAnInitialToSign) &&
       !TITLE_PATTERN.test(token.text);
@@ -446,8 +475,10 @@ export function detectNames(
         continue;
       }
       const isACapitalisedWord = isInCapitals && given === undefined;
+      const isAWordHere = isChoosingAName && !isSaidToBeAName;
       const acceptsAlone =
-        knownFirstNames.has(token.text) || hasPersonCue || (!isAmbiguous && !isACapitalisedWord);
+        !isAWordHere &&
+        (knownFirstNames.has(token.text) || hasPersonCue || (!isAmbiguous && !isACapitalisedWord));
       if (acceptsAlone) {
         const surnameFirst = surnameBeforeComma(text, tokens[position - 1], token);
         const person = vault.standInForPerson(token.text, surnameFirst?.text ?? "", gender);

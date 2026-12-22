@@ -4,11 +4,12 @@
  * rather than the logo, with the family's brand codes (the icon in the corner from the first
  * frame, the subtract stroke and its sting, the shared end card):
  *
- * - `promo-trailer.mp4`: 40 seconds, 1920x1080, with music (`tools/promo-music.ts`), for the
+ * - `promo-trailer.mp4`: 30 seconds, 1920x1080, with music (`tools/promo-music.ts`), for the
  *   listing's YouTube video: a message about to go to a chatbot, each detail that points to the
- *   person lit one by one ("You're about to tell a chatbot all this."); Stand-In's panel holding
- *   the paste; the subtract, which sweeps the details away and leaves the stand-ins ("The
- *   question stays. You don't."); the popup's modes; the chats it works on; the end card.
+ *   person lit one by one ("You're about to tell a chatbot all this."); the subtract, which sweeps
+ *   the details away and leaves the stand-ins ("The question stays. You don't."); Stand-In's panel
+ *   holding the paste, close up; the same marks while typing; the popup's modes; the end card,
+ *   which names the chats.
  * - `promo-video.mp4`: 15 seconds, 1280x720, with music, for X and LinkedIn: the details, the
  *   subtract, the end card.
  * - `promo-short.mp4`: the same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok.
@@ -28,6 +29,7 @@ import { CHAT_SITES } from "../src/sites.ts";
 import { beatSeconds, type MusicPlan, promoMusicWav } from "./promo-music.ts";
 import { DEMO_DETAILS, DEMO_PASTE, type PictureBox, takePromoShots } from "./promo-shots.ts";
 import {
+  cameraMovedIn,
   cornerIconHtml,
   cornerIconShown,
   endCardAnimations,
@@ -64,8 +66,7 @@ const STILLS_ARGUMENT_INDEX = process.argv.indexOf("--stills");
 const STILLS_FOLDER =
   STILLS_ARGUMENT_INDEX >= 0 ? process.argv[STILLS_ARGUMENT_INDEX + 1] : undefined;
 
-/** Stand-In's plum and lilac (`src/icons/icon.svg`), and the family's muted text. */
-const MUTED_COLOR = "#666a76";
+/** Stand-In's plum and lilac (`src/icons/icon.svg`). */
 const ACCENT_COLOR = "#5b2a6e";
 const BRIGHT_ACCENT_COLOR = "#c9a3e6";
 
@@ -101,7 +102,7 @@ const BRAND: FamilyBrand = {
 };
 
 /** The scenes, in order; a cut plays some of them. */
-const SCENE_NAMES = ["details", "hold", "swap", "control", "typing", "sites", "close"] as const;
+const SCENE_NAMES = ["details", "swap", "hold", "typing", "control", "close"] as const;
 type SceneName = (typeof SCENE_NAMES)[number];
 
 /** A cut of the video: when each scene starts and ends, its stage, its size and its file. */
@@ -117,22 +118,21 @@ interface Cut {
 /** The trailer: the plan's beat sheet. */
 const TRAILER_CUT: Cut = {
   fileName: "promo-trailer.mp4",
-  totalSeconds: 40,
+  totalSeconds: 30,
   upright: false,
   scale: 1.5,
   sceneSeconds: {
-    details: [0, 7],
-    hold: [7, 13],
-    swap: [13, 20],
-    control: [20, 25],
-    typing: [25, 30],
-    sites: [30, 33],
-    close: [33, 40],
+    details: [0, 5],
+    swap: [5, 11],
+    hold: [11, 16],
+    typing: [16, 21],
+    control: [21, 25],
+    close: [25, 30],
   },
 };
 
 /** The 15-second cuts: the details, the swap, the end card. */
-const SHORT_SCENES = { details: [0, 5], swap: [5, 10], close: [10, 15] } as const;
+const SHORT_SCENES = { details: [0, 4], swap: [4, 10], close: [10, 15] } as const;
 const SHORT_CUT: Cut = {
   fileName: "promo-video.mp4",
   totalSeconds: 15,
@@ -149,13 +149,14 @@ const UPRIGHT_CUT: Cut = {
 };
 
 /** The swap scene's moments, in seconds from its start in the trailer. */
-const SWAP_MOMENTS = { subtract: 0.6, after: 1.2, caption: 1.6, sub: 3.2 } as const;
+const SWAP_MOMENTS = { subtract: 0.6, after: 1.2, caption: 1.6, sub: 2.8, camera: 3.2 } as const;
 
 /** The music: A major, its parts on the trailer's cuts; F sharp minor under the details. */
 function musicPlanOf(cut: Cut): MusicPlan {
   const swap = cut.sceneSeconds.swap ?? [0, 0];
   const close = cut.sceneSeconds.close ?? [cut.totalSeconds, cut.totalSeconds];
-  const pace = (swap[1] - swap[0]) / 7;
+  const trailerSwap = TRAILER_CUT.sceneSeconds.swap ?? swap;
+  const pace = (swap[1] - swap[0]) / (trailerSwap[1] - trailerSwap[0]);
   const subtractAt = swap[0] + SWAP_MOMENTS.subtract * pace;
   return {
     totalSeconds: cut.totalSeconds,
@@ -190,7 +191,6 @@ interface Layout {
   readonly width: number;
   readonly height: number;
   readonly captionTop: number;
-  readonly captionSize: number;
   /** The message box: its top and scale; it is centred across. */
   readonly box: { top: number; scale: number };
 }
@@ -199,14 +199,12 @@ const WIDE_LAYOUT: Layout = {
   width: stageSize.width,
   height: stageSize.height,
   captionTop: 64,
-  captionSize: 58,
   box: { top: 230, scale: 1.6 },
 };
 const UPRIGHT_LAYOUT: Layout = {
   width: uprightStageSize.width,
   height: uprightStageSize.height,
   captionTop: 190,
-  captionSize: 62,
   box: { top: 400, scale: 1 },
 };
 
@@ -229,14 +227,18 @@ function detailRingsOf(
   }));
 }
 
-/** The panel, on the right of the wide stage, larger than life. */
-const PANEL_SCALE = 1.22;
+/** The panel's message and first four rows, on the right of the wide stage, large enough to read. */
+const PANEL_SCALE = 1.58;
 const PANEL_WIDTH_PIXELS = cssWidthOf(shots.panel) * PANEL_SCALE;
-const PANEL_PLACE = { left: 1280 - 80 - PANEL_WIDTH_PIXELS, top: 40 };
+const PANEL_HEIGHT_PIXELS = shots.fourRowsHeight.asOpened * PANEL_SCALE;
+const PANEL_PLACE = {
+  left: stageSize.width - 60 - PANEL_WIDTH_PIXELS,
+  top: (stageSize.height - PANEL_HEIGHT_PIXELS) / 2,
+};
 
 /** The popup, larger than life, on the right, and its Auto button on the stage. */
-const POPUP_SCALE = 1.6;
-const POPUP_PLACE = { left: 1280 - 100 - shots.popupSize.width * POPUP_SCALE, top: 210 };
+const POPUP_SCALE = 1.75;
+const POPUP_PLACE = { left: stageSize.width - 70 - shots.popupSize.width * POPUP_SCALE, top: 170 };
 const AUTO_ON_STAGE = {
   x:
     POPUP_PLACE.left +
@@ -277,7 +279,7 @@ function markedPasteHtml(prefix: string): string {
 function uprightMessageHtml(prefix: string, layout: Layout): string {
   const style = `left:36px;top:${layout.box.top}px;width:${layout.width - 72}px`;
   return `<div class="at message" id="${prefix}-box" style="${style}">${markedPasteHtml(prefix)}</div>
-    <div class="at message" id="${prefix}-box-after" style="${style};opacity:0">${CHANGED_PASTE}</div>`;
+    <div class="at" id="${prefix}-camera" style="inset:0"><div class="at message" id="${prefix}-box-after" style="${style};opacity:0">${CHANGED_PASTE}</div></div>`;
 }
 
 /** The message box, with or without Stand-In, and its rings, for one scene. */
@@ -294,8 +296,8 @@ function boxHtml(prefix: string, layout: Layout, withRings: boolean): string {
         )
         .join("")
     : "";
-  return `<img class="at window" id="${prefix}-box" src="${dataAddressOf(shots.boxWithout, "image/png")}" style="left:${left}px;top:${top}px;width:${width}px" alt="">
-    <img class="at window" id="${prefix}-box-after" src="${dataAddressOf(shots.boxWith, "image/png")}" style="left:${left}px;top:${top}px;width:${width}px;opacity:0" alt="">
+  return `<img class="at window" id="${prefix}-box" src="${dataAddressOf(shots.boxWithout, "image/png")}" style="left:${left}px;top:${top}px;width:${width}px;border-radius:20px" alt="">
+    <div class="at" id="${prefix}-camera" style="inset:0"><img class="at window" id="${prefix}-box-after" src="${dataAddressOf(shots.boxWith, "image/png")}" style="left:${left}px;top:${top}px;width:${width}px;opacity:0;border-radius:20px" alt=""></div>
     ${rings}`;
 }
 
@@ -318,10 +320,6 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
   ${familyFontFaceCss(REPOSITORY_ROOT)}
   ${familyStageCss(layout.width, layout.height)}
-  .caption { font-size: ${layout.captionSize}px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.08; padding: 0 40px; }
-  .sub { font-size: 27px; font-weight: 500; color: ${MUTED_COLOR}; line-height: 1.35; padding: 0 40px; }
-  .window { border-radius: 20px; overflow: hidden; background: #fff; box-shadow: 0 24px 60px rgba(40, 36, 28, .22); }
-  .label { padding: 7px 16px; border-radius: 999px; font-size: 19px; font-weight: 700; color: #fff; }
   .ring { position: absolute; border-bottom: 4px solid ${ACCENT_COLOR}; border-radius: 6px; opacity: 0; background: rgba(201, 163, 230, .55); mix-blend-mode: multiply; }
   .pointer { position: absolute; left: 0; top: 0; opacity: 0; z-index: 10; }
   .pointer svg { display: block; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
@@ -329,7 +327,6 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
   .mark { position: relative; display: inline-block; padding: 0 3px; line-height: 1.2; }
   .mark-glow { position: absolute; inset: 0; z-index: -1; opacity: 0; background: rgba(201, 163, 230, .55); border-bottom: 4px solid ${ACCENT_COLOR}; border-radius: 6px; }
   .message { isolation: isolate; }
-  .site { display: inline-block; margin: 10px 14px; padding: 16px 30px; border-radius: 999px; background: #fff; font-size: 40px; font-weight: 700; box-shadow: 0 10px 30px rgba(40, 36, 28, .14); }
 </style></head><body>
   ${cornerIconHtml(BRAND)}
 
@@ -344,11 +341,14 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
     upright
       ? ""
       : `<div class="scene" id="hold">
-    <div class="at" style="left:80px;top:150px;width:${PANEL_PLACE.left - 110}px">
-      <div class="caption pop" id="hold-caption" style="padding:0">Stand-In holds<br>the paste<br>first.</div>
+    <div class="at" style="left:60px;top:150px;width:${PANEL_PLACE.left - 90}px;z-index:2">
+      <div class="caption pop" id="hold-caption" style="padding:0">You see<br>every<br>change first.</div>
       ${HOLD_LINES.map((line, lineIndex) => `<div class="sub pop" id="hold-line-${lineIndex}" style="padding:0;margin-top:${lineIndex === 0 ? 40 : 12}px">${line}</div>`).join("")}
     </div>
-    <img class="at window pop" id="hold-panel" src="${dataAddressOf(shots.panel, "image/png")}" style="left:${PANEL_PLACE.left}px;top:${PANEL_PLACE.top}px;width:${PANEL_WIDTH_PIXELS}px;border-radius:14px" alt="">
+    <div class="at" id="hold-camera" style="inset:0">
+      <div class="at window pop" id="hold-panel" style="left:${PANEL_PLACE.left}px;top:${PANEL_PLACE.top}px;width:${PANEL_WIDTH_PIXELS}px;height:${PANEL_HEIGHT_PIXELS}px">
+        <img src="${dataAddressOf(shots.panel, "image/png")}" style="display:block;width:100%" alt=""></div>
+    </div>
   </div>`
   }
 
@@ -364,25 +364,17 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
       ? ""
       : `<div class="scene" id="control">
     <div class="at" style="left:90px;top:170px;width:620px">
-      <div class="caption pop" id="control-caption" style="padding:0">Preview, Auto or Off,<br>chat by chat.</div>
-      <div class="sub pop" id="control-sub" style="padding:0;margin-top:28px;width:560px">In Auto, pastes go in changed, and Undo is one click.</div>
+      <div class="caption pop" id="control-caption" style="padding:0">Preview, Auto<br>or Off, chat<br>by chat.</div>
+      <div class="sub pop" id="control-sub" style="padding:0;margin-top:28px;width:440px">In Auto, pastes go in changed, and Undo is one click.</div>
     </div>
     <img class="at window" id="control-popup" src="${dataAddressOf(shots.popupPreview, "image/png")}" style="left:${POPUP_PLACE.left}px;top:${POPUP_PLACE.top}px;width:${shots.popupSize.width * POPUP_SCALE}px;border-radius:14px" alt="">
     <img class="at window" id="control-popup-auto" src="${dataAddressOf(shots.popupAuto, "image/png")}" style="left:${POPUP_PLACE.left}px;top:${POPUP_PLACE.top}px;width:${shots.popupSize.width * POPUP_SCALE}px;border-radius:14px;opacity:0" alt="">
   </div>
 
   <div class="scene" id="typing">
-    ${caption("typing-caption", "Typing instead? It marks them as you go.")}
+    ${caption("typing-caption", "Typing? It marks them as you go.")}
     ${shots.typingFrames.map((frame, frameIndex) => `<img class="at" id="typing-frame-${frameIndex}" src="${dataAddressOf(frame, "image/png")}" style="left:${boxLeftOf(layout)}px;top:${layout.box.top - (shots.typingClip.height - shots.boxOnPage.height - 2) * layout.box.scale}px;width:${shots.typingClip.width * layout.box.scale}px;opacity:0;box-shadow:none" alt="">`).join("")}
     <div class="at centered sub pop" id="typing-sub" style="top:${boxBottom + 28}px">Send it with details still in, and Stand-In asks first.</div>
-  </div>
-
-  <div class="scene" id="sites">
-    ${caption("sites-caption", "Works where you ask.")}
-    <div class="at centered" style="top:240px;padding:0 120px">
-      ${SITE_NAMES.map((name, siteIndex) => `<span class="site pop" id="site-${siteIndex}">${name}</span>`).join("")}
-    </div>
-    <div class="at centered sub pop" id="sites-sub" style="top:520px">Typed or pasted, Stand-In checks it before it goes in.</div>
   </div>`
   }
 
@@ -411,11 +403,11 @@ function animationsOf(cut: Cut): StageAnimation[] {
     const at = (trailerOffsetSeconds: number): number => startSeconds + trailerOffsetSeconds * pace;
     animations.push(sceneShown(`#${sceneName}`, startSeconds, endSeconds, cut.totalSeconds));
     if (sceneName === "details") {
-      const countAt = at(0.3 + ringCount * 0.4 + 0.4);
+      const countAt = at(0.3 + ringCount * 0.32 + 0.3);
       animations.push(shownBetween("#details-question", at(0), countAt, 0.001));
       for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
         animations.push(
-          poppedIn(`#details-ring-${ringIndex}`, at(0.3 + ringIndex * 0.4), "scale(1.25)"),
+          poppedIn(`#details-ring-${ringIndex}`, at(0.3 + ringIndex * 0.32), "scale(1.25)"),
         );
       }
       animations.push(slammedIn("#details-count", countAt));
@@ -425,8 +417,9 @@ function animationsOf(cut: Cut): StageAnimation[] {
       animations.push(shownOnCut("#hold-caption", at(0)));
       // The panel is the scene: it is there on the cut, with its caption.
       animations.push(shownOnCut("#hold-panel", at(0)));
+      animations.push(cameraMovedIn("#hold-camera", at(2.8), endSeconds, { x: 98, y: 45 }, 1.05));
       HOLD_LINES.forEach((_line, lineIndex) => {
-        animations.push(poppedIn(`#hold-line-${lineIndex}`, at(1.6 + lineIndex * 0.9)));
+        animations.push(poppedIn(`#hold-line-${lineIndex}`, at(0.9 + lineIndex * 0.8)));
       });
     }
     if (sceneName === "swap") {
@@ -448,13 +441,16 @@ function animationsOf(cut: Cut): StageAnimation[] {
       animations.push(flownIn("#swap-box-after", at(SWAP_MOMENTS.after)));
       animations.push(slammedIn("#swap-caption", at(SWAP_MOMENTS.caption)));
       animations.push(poppedIn("#swap-sub", at(SWAP_MOMENTS.sub)));
+      animations.push(
+        cameraMovedIn("#swap-camera", at(SWAP_MOMENTS.camera), endSeconds, { x: 50, y: 50 }, 1.05),
+      );
     }
     if (sceneName === "control") {
       animations.push(shownOnCut("#control-caption", at(0)));
-      const clickSeconds = at(2.4);
+      const clickSeconds = at(1.6);
       pointerStops.push(
-        { at: at(0.9), x: AUTO_ON_STAGE.x - 160, y: AUTO_ON_STAGE.y + 260, shown: false },
-        { at: at(1.0), x: AUTO_ON_STAGE.x - 160, y: AUTO_ON_STAGE.y + 260, shown: true },
+        { at: at(0.4), x: AUTO_ON_STAGE.x - 160, y: AUTO_ON_STAGE.y + 260, shown: false },
+        { at: at(0.5), x: AUTO_ON_STAGE.x - 160, y: AUTO_ON_STAGE.y + 260, shown: true },
         { at: clickSeconds - 0.3, x: AUTO_ON_STAGE.x, y: AUTO_ON_STAGE.y + 4, shown: true },
         { at: endSeconds - 0.001, x: AUTO_ON_STAGE.x, y: AUTO_ON_STAGE.y + 4, shown: true },
         { at: endSeconds, x: AUTO_ON_STAGE.x, y: AUTO_ON_STAGE.y + 4, shown: false },
@@ -481,13 +477,6 @@ function animationsOf(cut: Cut): StageAnimation[] {
         animations.push(shownBetween(`#typing-frame-${frameIndex}`, shownAt, hiddenAt, 0.001));
       });
       animations.push(poppedIn("#typing-sub", at(3.9)));
-    }
-    if (sceneName === "sites") {
-      animations.push(shownOnCut("#sites-caption", at(0)));
-      SITE_NAMES.forEach((_name, siteIndex) => {
-        animations.push(poppedIn(`#site-${siteIndex}`, at(0.4 + siteIndex * 0.25)));
-      });
-      animations.push(poppedIn("#sites-sub", at(1.9)));
     }
     if (sceneName === "close") {
       animations.push(...endCardAnimations(startSeconds, BRAND.detail !== null));

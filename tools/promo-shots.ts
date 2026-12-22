@@ -64,7 +64,7 @@ export interface PromoShots {
   /** The message box alone, without Stand-In and with it. */
   readonly boxWithout: Buffer;
   readonly boxWith: Buffer;
-  /** The panel alone, as it opens, and after "Patterson" is kept and "Boise" made vaguer. */
+  /** The panel alone, as it opens, and after "34" is kept and "Boise" made vaguer. */
   readonly panel: Buffer;
   readonly panelAdjusted: Buffer;
   /** The popup on the chat, in Preview and after Auto is pressed. */
@@ -77,9 +77,11 @@ export interface PromoShots {
   readonly panelOnPage: PictureBox;
   /** Each of `DEMO_DETAILS` on the page without Stand-In. */
   readonly detailBoxesOnPage: readonly PictureBox[];
-  /** The panel's "+" on Boise's row and its box on Patterson's row, on the panel. */
+  /** The panel's "+" on Boise's row and its box on 34's row, on the panel. */
   readonly sayLessOnPanel: PictureBox;
   readonly keepOnPanel: PictureBox;
+  /** How far down the panel its message and first four rows reach, before and after the clicks. */
+  readonly fourRowsHeight: { readonly asOpened: number; readonly adjusted: number };
   /** The popup's size, and its Auto button on it. */
   readonly popupSize: { readonly width: number; readonly height: number };
   readonly autoButtonOnPopup: PictureBox;
@@ -214,7 +216,7 @@ async function panelBoxesOf(
   session: CDPSession,
   sayLessRowText: string,
   keepRowText: string,
-): Promise<{ panel: PictureBox; sayLess: PictureBox; keep: PictureBox }> {
+): Promise<{ panel: PictureBox; sayLess: PictureBox; keep: PictureBox; fourRowsHeight: number }> {
   const { root } = (await session.send("DOM.getDocument", { depth: -1, pierce: true })) as {
     root: ProtocolNode;
   };
@@ -245,8 +247,11 @@ async function panelBoxesOf(
     const [left = 0, top = 0, , , right = 0, bottom = 0] = model.border;
     return { x: left, y: top, width: right - left, height: bottom - top };
   };
+  const panel = await boxOfNode(panelNode);
+  const fifthRow = rows[4] ? await boxOfNode(rows[4]) : null;
   return {
-    panel: await boxOfNode(panelNode),
+    panel,
+    fourRowsHeight: (fifthRow?.y ?? panel.y + panel.height) - panel.y,
     sayLess: await boxOfNode(sayLessNode),
     keep: await boxOfNode(keepNode),
   };
@@ -330,7 +335,7 @@ export async function takePromoShots(): Promise<PromoShots> {
 
     const panelPage = await chatWithPaste(extensionContext);
     const session = await extensionContext.newCDPSession(panelPage);
-    const boxes = await panelBoxesOf(session, "Boise", "Patterson");
+    const boxes = await panelBoxesOf(session, "Boise", "34");
     const pageWithPanel = await panelPage.screenshot();
     // The panel alone: the page's own words hidden, so none shows at its rounded edges.
     await panelPage.evaluate(() => {
@@ -344,7 +349,7 @@ export async function takePromoShots(): Promise<PromoShots> {
       boxes.sayLess.y + boxes.sayLess.height / 2,
     );
     // A vaguer place can wrap the preview a line longer: find the box again before the click.
-    const boxesAfterSayLess = await panelBoxesOf(session, "Boise", "Patterson");
+    const boxesAfterSayLess = await panelBoxesOf(session, "Boise", "34");
     // The panel keeps its place when it is drawn again, so the box is on the same panel.
     const keepOnPanel = within(boxesAfterSayLess.keep, panelClip);
     await panelPage.mouse.click(
@@ -353,7 +358,7 @@ export async function takePromoShots(): Promise<PromoShots> {
     );
     await panelPage.mouse.move(0, 0);
     await panelPage.waitForTimeout(200);
-    const adjustedBoxes = await panelBoxesOf(session, "Boise", "Patterson");
+    const adjustedBoxes = await panelBoxesOf(session, "Boise", "34");
     const panelAdjusted = await panelPage.screenshot({ clip: adjustedBoxes.panel });
     await session.detach();
     await panelPage.close();
@@ -435,6 +440,10 @@ export async function takePromoShots(): Promise<PromoShots> {
       detailBoxesOnPage,
       sayLessOnPanel,
       keepOnPanel,
+      fourRowsHeight: {
+        asOpened: boxes.fourRowsHeight,
+        adjusted: adjustedBoxes.fourRowsHeight,
+      },
       popupSize: { width: POPUP_WIDTH_PIXELS, height: popupHeightPixels },
       autoButtonOnPopup,
       typingFrames,

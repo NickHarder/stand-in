@@ -3,7 +3,7 @@
  * family's shared frames (`tools/store-frames.ts`, the same file in No Sale, Plot Armor and
  * Plainlink) and in the brand guide's order: (1) the effect, the preview panel over a paste;
  * (2) the message box without and with Stand-In; (3) the popup, close up; (4) control, the panel
- * with one change kept and one made vaguer; (5) privacy, the closing line over the welcome page.
+ * with one change kept and one made vaguer; (5) privacy, the closing line over four short facts.
  * Then the 440x280 small promo tile and the 1400x560 marquee tile, name and icon only. The chat
  * page is the made-up `store/demo-chat.html` (`tools/promo-shots.ts` takes every picture). The
  * look is the family's brand guide: cream paper, dark ink for words, and Stand-In's plum.
@@ -23,6 +23,7 @@ import {
 } from "./promo-shots.ts";
 import {
   cardPicture,
+  croppedPicture,
   type FamilyMember,
   familyClosingLine,
   familyColors,
@@ -30,6 +31,7 @@ import {
   marqueeTilePage,
   marqueeTileSizeInPixels,
   pictureAreaHeightInPixels,
+  privacyFactsPicture,
   screenshotPage,
   screenshotSizeInPixels,
   smallTilePage,
@@ -85,6 +87,27 @@ function markedBoxHtml(shots: PromoShots): string {
     .join("");
   return `<div class="card" style="position:relative;overflow:hidden;width:${cssWidthOf(shots.boxWithout) * scale}px">
     <img alt="" src="${dataAddressOf(shots.boxWithout)}" style="display:block;width:100%">${marks}</div>`;
+}
+
+/** What the privacy screenshot says, each true for everyone and checkable in the code. */
+const PRIVACY_FACTS = [
+  "No account.",
+  "No network requests.",
+  "The rules run in your browser.",
+  "It keeps only your settings.",
+];
+
+/** The panel's message and first four rows, as large as a box allows: the part to read. */
+function panelTopPicture(
+  panel: Buffer,
+  fourRowsHeight: number,
+  maximumWidth: number,
+  maximumHeight: number,
+): string {
+  const width = cssWidthOf(panel);
+  const scale = Math.min(maximumWidth / width, maximumHeight / fourRowsHeight);
+  const crop = { x: 0, y: 0, width, height: fourRowsHeight };
+  return croppedPicture(dataAddressOf(panel), width, crop, scale);
 }
 
 /** Draw one page of HTML at a size and return it as a PNG, once its pinned font has loaded. */
@@ -177,8 +200,9 @@ async function main(): Promise<void> {
         fontFaceCss,
         "Keep any detail, or say even less.",
         "Click a change to keep it as written. Press + for a vaguer one.",
-        cardPicture(
-          dataAddressOf(shots.panelAdjusted),
+        panelTopPicture(
+          shots.panelAdjusted,
+          shots.fourRowsHeight.adjusted,
           1000,
           pictureAreaHeightInPixels.withSubline,
         ),
@@ -193,8 +217,8 @@ async function main(): Promise<void> {
       screenshotPage(
         fontFaceCss,
         familyClosingLine,
-        "No account, no analytics, no server. The rules run in your browser.",
-        cardPicture(dataAddressOf(shots.welcome), 1000, pictureAreaHeightInPixels.withSubline),
+        null,
+        privacyFactsPicture(standIn, PRIVACY_FACTS),
       ),
     ),
   );
@@ -207,7 +231,11 @@ async function main(): Promise<void> {
     await drawImage(
       drawingPage,
       marqueeTileSizeInPixels,
-      marqueeTilePage(fontFaceCss, standIn, cardPicture(dataAddressOf(shots.panel), 700, 440)),
+      marqueeTilePage(
+        fontFaceCss,
+        standIn,
+        panelTopPicture(shots.panel, shots.fourRowsHeight.asOpened, 700, 470),
+      ),
     ),
   );
   await drawingBrowser.close();

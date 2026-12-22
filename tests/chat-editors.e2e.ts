@@ -21,6 +21,7 @@ const EDITORS = [
   ["ProseMirror", "https://chatgpt.com/prosemirror"],
   ["Quill", "https://gemini.google.com/quill"],
   ["Lexical", "https://www.perplexity.ai/lexical"],
+  ["An editor with its own copy", "https://claude.ai/own-copy"],
 ] as const;
 
 /** A page whose first script records everything it can hear, before anything else runs. */

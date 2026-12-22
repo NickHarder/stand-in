@@ -89,6 +89,10 @@ const ADDRESS_LOGIN_PATTERN = /(?<=\b[a-z][a-z\d+]{1,14}:\/\/)[^\s:@/]+:[^\s@/]+
 const TOLD_PASSWORD_PATTERN =
   /\b(?:password|passcode|passphrase|passwd|pwd)(?:\s+is|\s*[:=])\s*["'“]?((?=[^\s"'”,;]*[\d!@#$%^&*])[^\s"'”,;(){}[\]<>]{3,63}[^\s"'”,;(){}[\]<>.])/gi;
 
+/** A user name told as one: "my username is sarahlee92", "add me on discord: sarahlee92". */
+const TOLD_USER_NAME_PATTERN =
+  /\b(?:my (?:user ?name|login|handle|gamertag|instagram|insta|snapchat|snap|discord|telegram|tiktok|reddit)(?:\s+is|\s*:)|on (?:instagram|insta|snapchat|discord|telegram)\s*:)\s+@?([a-z\d](?=[\w.]*[\d_.])[\w.]{2,28}\w)/gi;
+
 /** A PIN told as one: "my PIN is 4821". */
 const TOLD_PIN_PATTERN = /\b(?:PIN|pin)(?:\s+(?:code|number))?(?:\s+is|\s*:)?\s+(\d{4,8})\b/g;
 
@@ -321,6 +325,12 @@ export function detectIdentifiers(text: string, vault: StandInVault): DetectedSp
         swappedSpan(startIndex, secret, "secret-key", vault.standInForIdentifier(secret, label)),
       );
     }
+  }
+  for (const match of text.matchAll(TOLD_USER_NAME_PATTERN)) {
+    const userName = match[1] ?? "";
+    const startIndex = match.index + match[0].length - userName.length;
+    const standIn = vault.standInForIdentifier(userName, "user name");
+    spans.push(swappedSpan(startIndex, userName, "profile-link", standIn));
   }
   for (const match of text.matchAll(ADDRESS_LOGIN_PATTERN)) {
     spans.push(
