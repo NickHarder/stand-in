@@ -6,7 +6,9 @@
  * to the box. A detail kept as written once is not marked or held again in this tab.
  *
  * Sending again after the panel goes through the chat's own way: a click on the button that was
- * pressed, or an Enter on the box, which Stand-In lets through once.
+ * pressed, or an Enter on the box. Only what the person does is checked: Stand-In passes over
+ * events a script made, its own among them, so the page cannot use the check to try out words and
+ * learn what is on the private list. If the box did not take the changes, nothing is sent.
  */
 
 import type { CustomTerm } from "../core/custom-terms.ts";
@@ -16,10 +18,10 @@ import {
   type Composer,
   composerOf,
   composerText,
-  insertIntoComposer,
+  insertAtNewSelection,
   selectWholeComposer,
 } from "./composer.ts";
-import { LiveMarks } from "./live-marks.ts";
+import { LiveMarks, type MarkedText } from "./live-marks.ts";
 import { type PreviewPanel, REVIEW_WORDS, SEND_WORDS } from "./preview-panel.ts";
 
 /** What the typing check needs from the content script. */
@@ -37,6 +39,8 @@ export interface TypingCheckNeeds {
 
 /** What the content script can ask of the typing check. */
 export interface TypingCheck {
+  /** Begin listening. */
+  start(): void;
   /** Never mark or hold these details again in this tab: the person chose them as written. */
   keepAsWritten(originals: readonly string[]): void;
   /** Draw the marks again, after a setting changed. */
@@ -49,14 +53,30 @@ const MARKS_PAUSE_MILLISECONDS = 200;
 /** The longest text marked as it is typed, in characters; a longer one is checked on send. */
 const LONGEST_MARKED_TEXT = 20_000;
 
-/** How long the one send Stand-In lets through stays allowed, in milliseconds. */
-const SEND_ALLOWANCE_MILLISECONDS = 1_000;
+/** How long the editor gets to take the changed text before the message is sent, in milliseconds. */
+const EDITOR_SETTLES_MILLISECONDS = 60;
 
-/** How the person sent the message: Enter in the box, or a button. */
-type SendTrigger = { readonly kind: "enter" } | { readonly kind: "button"; button: HTMLElement };
+/** The shortest detail looked for in the box after a change, to see that the change was made. */
+const SHORTEST_CHECKED_DETAIL = 3;
 
-/** Words on a button, in its label, title or test id, that say it sends the message. */
-const SEND_BUTTON_WORDS = /\bsend\b|\bsubmit\b/i;
+/** How long that message stays, in seconds. */
+const NOT_SENT_SECONDS = 12;
+
+/** What the person reads when the chat's box did not take the changes. */
+const NOT_SENT_MESSAGE =
+  "The chat did not take the changes, so nothing was sent. Edit it by hand, then send it.";
+
+/** How the person sent the message: Enter in the box, with Ctrl or Cmd or without, or a button. */
+type SendTrigger =
+  | { readonly kind: "enter"; readonly ctrlKey: boolean; readonly metaKey: boolean }
+  | { readonly kind: "button"; readonly button: HTMLElement };
+
+/**
+ * Words on a button, in its label, title, test id or class, that say it sends the message, in the
+ * languages the chat sites are most used in.
+ */
+const SEND_BUTTON_WORDS =
+  /(?<!\p{L})(?:send|submit|senden|absenden|envoyer|soumettre|enviar|mandar|invia|verzenden|versturen|wyślij|skicka|gönder|kirim|отправить|надіслати|送信|送出|发送|傳送|提交|보내기|전송|إرسال|भेजें)(?!\p{L})/iu;
 
 /** Whether an element is the chat's send button for a composer. */
 function isSendButton(element: HTMLElement, composer: Composer | null): boolean {
@@ -66,6 +86,7 @@ function isSendButton(element: HTMLElement, composer: Composer | null): boolean 
     element.getAttribute("title"),
     element.getAttribute("data-testid"),
     element.id,
+    element.getAttribute("class"),
   ].join(" ");
   if (SEND_BUTTON_WORDS.test(describing)) return true;
   const isSubmit = element.getAttribute("type") === "submit";
@@ -81,7 +102,11 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
   let marks: LiveMarks | null = null;
   let pauseTimer: number | undefined;
   let frameRequested = false;
-  let sendAllowedUntil = 0;
+  /** The changes last found for the marks, so a scroll only moves them. */
+  let lastMarked: MarkedText | null = null;
+  let markedComposer: Composer | null = null;
+  /** Follows the marked box as it grows, moves away or leaves the page. */
+  const boxObserver = new ResizeObserver(() => drawMarksSoon());
 
   /** The changes still to make in a text: those not kept as written. */
   const changesToMake = (text: string, purpose: "marks" | "send"): Change[] =>
@@ -99,16 +124,35 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
   const drawMarks = (): void => {
     const current = composer;
     if (!current?.isConnected || !needs.isOn() || needs.panel().isOpen()) {
-      marks?.clear();
+      clearMarks();
       return;
     }
     const liveMarks = theMarks();
     const text = liveMarks.textOf(current);
     if (text.trim() === "" || text.length > LONGEST_MARKED_TEXT) {
-      liveMarks.clear();
+      clearMarks();
       return;
     }
-    liveMarks.show(current, { text, changes: changesToMake(text, "marks") });
+    if (lastMarked?.text !== text) {
+      lastMarked = { text, changes: changesToMake(text, "marks") };
+    }
+    if (!anyChangeMade(lastMarked.changes)) {
+      clearMarks();
+      return;
+    }
+    liveMarks.show(current, lastMarked);
+    if (markedComposer !== current) {
+      boxObserver.disconnect();
+      boxObserver.observe(current);
+      markedComposer = current;
+    }
+  };
+
+  /** Take the marks away and stop following the box. */
+  const clearMarks = (): void => {
+    marks?.clear();
+    boxObserver.disconnect();
+    markedComposer = null;
   };
 
   /** Draw the marks on the next frame, once however often it is asked. */
@@ -129,9 +173,9 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
   };
 
   /** Put a whole new text in the box, through the editor's own pipeline. */
-  const replaceText = (target: Composer, text: string): void => {
+  const replaceText = async (target: Composer, text: string): Promise<void> => {
     selectWholeComposer(target);
-    insertIntoComposer(target, text);
+    await insertAtNewSelection(target, text);
   };
 
   /** Keep the details the person turned off in the panel, so they are not held again. */
@@ -139,11 +183,29 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
     for (const change of changes) {
       if (change.level === 0) keptAsWritten.add(change.original.trim());
     }
+    lastMarked = null;
   };
 
-  /** Send again the chat's own way, letting it through once. */
+  /** Whether a detail that was to be changed still stands in the box. */
+  const stillHolds = (
+    target: Composer,
+    changedText: string,
+    finalChanges: readonly Change[],
+  ): boolean => {
+    const shown = composerText(target);
+    return finalChanges.some((change) => {
+      const original = change.original.trim();
+      return (
+        change.level > 0 &&
+        original.length >= SHORTEST_CHECKED_DETAIL &&
+        !changedText.includes(original) &&
+        shown.includes(original)
+      );
+    });
+  };
+
+  /** Send again the chat's own way; the listeners below pass over what a script does. */
   const sendAgain = (target: Composer, trigger: SendTrigger): void => {
-    sendAllowedUntil = Date.now() + SEND_ALLOWANCE_MILLISECONDS;
     if (trigger.kind === "button" && trigger.button.isConnected) {
       trigger.button.click();
       return;
@@ -155,6 +217,8 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
         code: "Enter",
         keyCode: 13,
         which: 13,
+        ctrlKey: trigger.kind === "enter" && trigger.ctrlKey,
+        metaKey: trigger.kind === "enter" && trigger.metaKey,
         bubbles: true,
         cancelable: true,
       }),
@@ -172,13 +236,12 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
     const text = composerText(target);
     const changes = changesToMake(text, "send");
     if (!anyChangeMade(changes)) return;
-    marks?.clear();
+    clearMarks();
     needs.panel().open(text, changes, anchorOf(target), {
       words: REVIEW_WORDS,
       onInsertChanged: (changedText, finalChanges) => {
         keepTurnedOff(finalChanges);
-        replaceText(target, changedText);
-        drawMarksAfterPause();
+        void replaceText(target, changedText).then(drawMarksAfterPause);
       },
       onInsertOriginal: () => {
         keepAsWritten(changes.map((change) => change.original));
@@ -202,13 +265,20 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
     if (text.trim() === "") return false;
     const changes = changesToMake(text, "send");
     if (!anyChangeMade(changes)) return false;
-    marks?.clear();
+    clearMarks();
     needs.panel().open(text, changes, anchorOf(target), {
       words: SEND_WORDS,
-      onInsertChanged: (changedText, finalChanges) => {
+      onInsertChanged: async (changedText, finalChanges) => {
         keepTurnedOff(finalChanges);
-        replaceText(target, changedText);
-        (document.defaultView ?? window).setTimeout(() => sendAgain(target, trigger), 60);
+        await replaceText(target, changedText);
+        (document.defaultView ?? window).setTimeout(() => {
+          if (stillHolds(target, changedText, finalChanges)) {
+            needs.panel().showToast(NOT_SENT_MESSAGE, [], NOT_SENT_SECONDS);
+            drawMarksSoon();
+            return;
+          }
+          sendAgain(target, trigger);
+        }, EDITOR_SETTLES_MILLISECONDS);
       },
       onInsertOriginal: () => {
         keepAsWritten(changes.map((change) => change.original));
@@ -226,84 +296,71 @@ export function startTypingCheck(needs: TypingCheckNeeds): TypingCheck {
     return true;
   };
 
-  /** Whether a send is the one Stand-In lets through, using it up. */
-  const isAllowedSend = (): boolean => {
-    if (Date.now() > sendAllowedUntil) return false;
-    sendAllowedUntil = 0;
-    return true;
-  };
-
   /** Keep details as written from now on in this tab. */
   const keepAsWritten = (originals: readonly string[]): void => {
     for (const original of originals) keptAsWritten.add(original.trim());
+    lastMarked = null;
   };
 
-  document.addEventListener(
-    "input",
-    (event) => {
-      const target = composerOf(event.target);
-      if (!target) return;
-      composer = target;
-      drawMarksAfterPause();
-    },
-    true,
-  );
-  document.addEventListener(
-    "focusin",
-    (event) => {
-      const target = composerOf(event.target);
-      if (!target) return;
-      composer = target;
-      drawMarksSoon();
-    },
-    true,
-  );
   const view = document.defaultView ?? window;
-  view.addEventListener("scroll", drawMarksSoon, { capture: true, passive: true });
-  view.addEventListener("resize", drawMarksSoon, { passive: true });
 
-  view.addEventListener(
-    "keydown",
-    (event) => {
-      if (
-        event.key !== "Enter" ||
-        event.shiftKey ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.isComposing
-      ) {
-        return;
-      }
-      const target = composerOf(event.target);
-      if (!target || needs.panel().isOpen()) return;
-      if (isAllowedSend() || !needs.isOn()) return;
-      composer = target;
-      if (holdIfNeeded(target, { kind: "enter" })) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    },
-    true,
-  );
-  document.addEventListener(
-    "click",
-    (event) => {
-      const element = event.target instanceof Element ? event.target : null;
-      const button = element?.closest<HTMLElement>('button, [role="button"], input[type="submit"]');
-      const target = composer?.isConnected ? composer : null;
-      if (!button || !target || !isSendButton(button, target)) return;
-      if (isAllowedSend() || !needs.isOn() || needs.panel().isOpen()) return;
-      if (holdIfNeeded(target, { kind: "button", button })) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    },
-    true,
-  );
+  /** Follow the box being written in: its marks come once typing pauses. */
+  const onInput = (event: Event): void => {
+    const target = event.isTrusted ? composerOf(event.target) : null;
+    if (!target) return;
+    composer = target;
+    drawMarksAfterPause();
+  };
+
+  /** Follow the box the person goes to. */
+  const onFocus = (event: FocusEvent): void => {
+    const target = composerOf(event.target);
+    if (!target) return;
+    composer = target;
+    drawMarksSoon();
+  };
+
+  /** Hold a message sent by Enter, alone or with Ctrl or Cmd. */
+  const onEnter = (event: KeyboardEvent): void => {
+    const isASend = event.key === "Enter" && !event.shiftKey && !event.altKey;
+    if (!isASend || !event.isTrusted || event.isComposing) return;
+    const target = composerOf(event.target);
+    if (!target || !needs.isOn() || needs.panel().isOpen()) return;
+    composer = target;
+    const { ctrlKey, metaKey } = event;
+    if (holdIfNeeded(target, { kind: "enter", ctrlKey, metaKey })) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
+
+  /** Hold a message sent by the chat's button. */
+  const onClick = (event: MouseEvent): void => {
+    if (!event.isTrusted) return;
+    const element = event.target instanceof Element ? event.target : null;
+    const button = element?.closest<HTMLElement>('button, [role="button"], input[type="submit"]');
+    const target = composer?.isConnected ? composer : null;
+    if (!button || !target || !isSendButton(button, target)) return;
+    if (!needs.isOn() || needs.panel().isOpen()) return;
+    if (holdIfNeeded(target, { kind: "button", button })) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
 
   return {
+    start: () => {
+      view.addEventListener("input", onInput, true);
+      view.addEventListener("focusin", onFocus, true);
+      view.addEventListener("keydown", onEnter, true);
+      view.addEventListener("click", onClick, true);
+      view.addEventListener("scroll", drawMarksSoon, { capture: true, passive: true });
+      view.addEventListener("resize", drawMarksSoon, { passive: true });
+    },
     keepAsWritten,
-    refresh: drawMarksSoon,
+    refresh: () => {
+      lastMarked = null;
+      drawMarksSoon();
+    },
   };
 }

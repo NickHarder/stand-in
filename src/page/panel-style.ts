@@ -63,7 +63,8 @@ button { font: inherit; cursor: pointer; }
 .secondary { background: transparent; color: var(--accent); }
 .actions .cancel { margin-left: auto; }
 kbd { font: 11px ui-monospace, Menlo, monospace; opacity: 0.8; margin-left: 4px; }
-button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.panel:focus { outline: none; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .toast {
   position: fixed; z-index: 2147483647; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 10px;
   background: var(--ground); border: 1px solid var(--hairline); border-radius: 12px; padding: 8px 12px;
