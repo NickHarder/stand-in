@@ -375,7 +375,7 @@ const RECOGNIZERS: readonly NumberedIdRecognizer[] = [
     label: "profile link",
     category: "profile-link",
     pattern:
-      /\b(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in\/[\w%-]+|(?:facebook|instagram|threads)\.com\/[\w.]+|(?:x|twitter)\.com\/\w+|tiktok\.com\/@[\w.]+|github\.com\/[\w-]+(?![\w/-]))\/?/gi,
+      /(?<![\w.@-])(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in\/[\w%-]+|facebook\.com\/(?!(?:groups|events|watch|marketplace|sharer|share|help|policies|business|pages|photo|reel|login)\b)[\w.]+|(?:instagram|threads)\.com\/(?!(?:p|reel|reels|explore|stories|accounts|about)\b)@?[\w.]+|(?:x|twitter)\.com\/(?!(?:i|home|search|intent|share|explore|hashtag|settings|login)\b)\w+|tiktok\.com\/@[\w.]+|github\.com\/(?!(?:features|pricing|about|login|join|explore|topics|marketplace|settings)\b)[\w-]+(?![\w/-]))\/?/gi,
     contextWords: [],
     needsContext: false,
   },

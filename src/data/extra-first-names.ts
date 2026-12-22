@@ -23,6 +23,10 @@ export const EXTRA_FIRST_NAME_ENTRIES: string = [
   // East and Southeast Asia.
   "Wei:n Jing:f Xiao:n Yan:n Hui:n Ming:n Lei:m Jun:n Hao:m Yi:n Hiroshi:m Yuki:n Kenji:m",
   "Takashi:m Haruto:m Sakura:f Yuna:f Aiko:f Ji-woo:n Seo-yeon:f Min-jun:m Ji-hoon:m Hye-jin:f",
+  "Donald:m Walter:m Oscar:m Mohamed:m Abdullah:m Dmitry:m Sergey:m Svetlana:f Yulia:f Chiara:f",
+  "François:m Chloé:f Élodie:f Jürgen:m Heike:f Anja:f Björn:m Magnus:m Søren:m Mette:f José:m",
+  "María:f Lucía:f Raúl:m João:m Tiago:m Inês:f Ying:f Jia:n Yifan:n Hiroko:f Naoko:f Kazuki:m",
+  "Nguyen:n Phuong:n Trang:f Siti:f Budi:m Agus:m Kwabena:m Chioma:f Emeka:m Yetunde:f Naledi:f",
   "Minh:n Linh:f Thanh:n Huong:f Tuan:m Duc:m Nguyet:f",
   // Sub-Saharan Africa.
   "Nkechi:f Chinedu:m Oluwaseun:n Olumide:m Adebayo:m Chidi:m Ngozi:f Kwame:m Kofi:m Akua:f",

@@ -15,12 +15,12 @@
 import { type CustomTerm, detectCustomTerms } from "./custom-terms.ts";
 import { detectAges, detectDates } from "./detect-ages-and-dates.ts";
 import { detectIdentifiers } from "./detect-identifiers.ts";
-import { detectNames } from "./detect-names.ts";
+import { detectNames, isWellKnownName } from "./detect-names.ts";
 import { detectNumberedIds } from "./detect-numbered-ids.ts";
 import { detectOrganisations } from "./detect-organisations.ts";
-import { detectPlaces } from "./detect-places.ts";
+import { detectPlaces, placeRoleAt } from "./detect-places.ts";
 import { StandInVault } from "./stand-ins.ts";
-import { isInQuestion } from "./text-tools.ts";
+import { isInQuestion, TextMask } from "./text-tools.ts";
 import {
   type Change,
   type DetailCategory,
@@ -33,7 +33,7 @@ import {
 const CATEGORY_PRIORITY: Readonly<Record<DetailCategory, number>> = {
   custom: 110,
   email: 100,
-  "secret-key": 99,
+  "secret-key": 101,
   "card-number": 98,
   "bank-account": 97,
   "government-id": 96,
@@ -80,9 +80,13 @@ const CHANGED_IN_CODE: ReadonlySet<DetailCategory> = new Set([
   "phone",
 ]);
 
-/** A line that reads as code: SQL, a statement ending in a semicolon, braces, an arrow, a definition. */
+/**
+ * A line that reads as code: a statement ending in a semicolon or a brace, an arrow, SQL in capitals,
+ * a definition, an import, a condition in brackets, a quoted value given to a name. A line of prose
+ * that only starts with "for", "let" or "if" is not one.
+ */
 const CODE_LINE_PATTERN =
-  /(?:;\s*$|[{}]\s*$|=>|^\s*(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|FROM|WHERE|import|export|const|let|var|def|class|function|return|if|for|while)\b|\b(?:SELECT|INSERT INTO|UPDATE)\b.*\b(?:FROM|SET|VALUES|WHERE)\b|^\s*[\w.-]+\s*[:=]\s*["'])/;
+  /(?:;\s*$|[{}]\s*$|=>|^\s*(?:SELECT|INSERT INTO|UPDATE|DELETE FROM|CREATE|ALTER|FROM|WHERE)\s+[\w*"`(]|\b(?:SELECT|INSERT INTO|UPDATE)\b.*\b(?:FROM|SET|VALUES|WHERE)\b|^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:const|let|var)\s+[\w${[].*=|^\s*(?:def|function|class)\s+\w+\s*[({:<]|^\s*(?:from\s+[\w.]+\s+)?import\s+[\w{*("']|^\s*(?:if|for|while)\s*\(|^\s*[\w.-]+\s*[:=]\s*["'])/;
 
 /** The stretches of a text that are code, as start and end indexes. */
 export function codeRangesOf(text: string): Array<{ start: number; end: number }> {
@@ -134,6 +138,33 @@ export const COMBINATION_NOTE = "Raised a step: these details together could poi
 /** The note on a change left as written because the question is about it. */
 export const QUESTION_NOTE = "Kept: your question seems to be about this.";
 
+/** The note on a public figure's or a character's name, left as written. */
+export const PUBLIC_NAME_NOTE = "Kept: a well-known name.";
+
+/**
+ * Whether a detail is what the text asks about: in the sentence that asks, or, for a place, in a
+ * sentence about travel. The writer's own home never is, even inside a question.
+ */
+function isWhatTheQuestionIsAbout(text: string, span: DetectedSpan): boolean {
+  if (span.category !== "place") return isInQuestion(text, span.startIndex);
+  const role = placeRoleAt(text, span);
+  return role !== "own-home" && (role === "subject" || isInQuestion(text, span.startIndex));
+}
+
+/** Whether a span opens a sentence with a capital, so what it becomes needs one too. */
+function opensSentence(text: string, span: DetectedSpan): boolean {
+  return (
+    span.kind === "generalised" &&
+    /^\p{Lu}/u.test(text.slice(span.startIndex, span.endIndex)) &&
+    /(?:^|[.!?]\s+|\n\s*)$/.test(text.slice(Math.max(0, span.startIndex - 4), span.startIndex))
+  );
+}
+
+/** A ladder with each rung's first letter a capital. */
+function inSentenceCase(ladder: readonly string[]): string[] {
+  return ladder.map((rung) => rung.charAt(0).toUpperCase() + rung.slice(1));
+}
+
 /** What the rewriter needs besides the text. */
 export interface RewriteOptions {
   /** The groups of detail the person has turned off in the settings. */
@@ -145,7 +176,7 @@ export interface RewriteOptions {
 }
 
 /** Keep one span per stretch of text: the higher priority, then the longer. */
-function withoutOverlaps(spans: readonly DetectedSpan[]): DetectedSpan[] {
+function withoutOverlaps(spans: readonly DetectedSpan[], textLength: number): DetectedSpan[] {
   const ranked = [...spans].sort(
     (first, second) =>
       CATEGORY_PRIORITY[second.category] - CATEGORY_PRIORITY[first.category] ||
@@ -153,12 +184,11 @@ function withoutOverlaps(spans: readonly DetectedSpan[]): DetectedSpan[] {
       first.startIndex - second.startIndex,
   );
   const kept: DetectedSpan[] = [];
+  const taken = new TextMask(textLength);
   for (const span of ranked) {
-    const overlaps = kept.some(
-      (other) => span.startIndex < other.endIndex && other.startIndex < span.endIndex,
-    );
-    if (!overlaps && span.endIndex > span.startIndex) {
+    if (span.endIndex > span.startIndex && !taken.overlaps(span)) {
       kept.push(span);
+      taken.add(span);
     }
   }
   return kept.sort((first, second) => first.startIndex - second.startIndex);
@@ -199,27 +229,31 @@ export function findChanges(text: string, options: RewriteOptions = {}): Change[
   const vault = options.vault ?? new StandInVault();
   const groupsTurnedOff = options.groupsTurnedOff ?? new Set<DetailGroup>();
   vault.avoidWordsOf(text);
-  const spansBeforeNames = withoutOverlaps([
-    ...detectCustomTerms(text, options.customTerms ?? [], vault),
-    ...detectIdentifiers(text, vault),
-    ...detectNumberedIds(text, vault),
-    ...detectDates(text),
-    ...detectAges(text),
-    ...detectOrganisations(text),
-    ...detectPlaces(text),
-  ]);
+  const spansBeforeNames = withoutOverlaps(
+    [
+      ...detectCustomTerms(text, options.customTerms ?? [], vault),
+      ...detectIdentifiers(text, vault),
+      ...detectNumberedIds(text, vault),
+      ...detectDates(text),
+      ...detectAges(text),
+      ...detectOrganisations(text),
+      ...detectPlaces(text),
+    ],
+    text.length,
+  );
   const claimedBeforeNames = spansBeforeNames.filter(
     (span) => CATEGORY_PRIORITY[span.category] > CATEGORY_PRIORITY.name,
   );
   const allSpans = [...spansBeforeNames, ...detectNames(text, vault, claimedBeforeNames)];
-  const codeRanges = codeRangesOf(text);
-  const isInCode = (span: DetectedSpan): boolean =>
-    codeRanges.some((range) => span.startIndex < range.end && range.start < span.endIndex);
-  const spans = withoutOverlaps(allSpans).filter(
+  const code = new TextMask(
+    text.length,
+    codeRangesOf(text).map(({ start, end }) => ({ startIndex: start, endIndex: end })),
+  );
+  const spans = withoutOverlaps(allSpans, text.length).filter(
     (span) =>
       !groupsTurnedOff.has(GROUP_OF_CATEGORY[span.category]) &&
       !isAlreadyAStandIn(text.slice(span.startIndex, span.endIndex), vault) &&
-      (CHANGED_IN_CODE.has(span.category) || !isInCode(span)),
+      (CHANGED_IN_CODE.has(span.category) || !code.overlaps(span)),
   );
   const kindCount = profileKindCount(text, spans);
   const raiseCount =
@@ -234,11 +268,18 @@ export function findChanges(text: string, options: RewriteOptions = {}): Change[
   const raisedSpans = new Set(spans.filter((span) => raisedCategories.includes(span.category)));
   return spans.map((span, position) => {
     const keptForTheQuestion =
-      KEPT_IN_THE_QUESTION.has(span.category) && isInQuestion(text, span.startIndex);
+      KEPT_IN_THE_QUESTION.has(span.category) && isWhatTheQuestionIsAbout(text, span);
+    const isPublicName = span.category === "name" && isWellKnownName(text, span);
     const isRaised = raisedSpans.has(span);
     const onLevel = isRaised ? Math.min(2, span.ladder.length - 1) : 1;
-    const level = keptForTheQuestion ? 0 : onLevel;
-    const note = keptForTheQuestion ? QUESTION_NOTE : isRaised ? COMBINATION_NOTE : "";
+    const level = keptForTheQuestion || isPublicName ? 0 : onLevel;
+    const note = keptForTheQuestion
+      ? QUESTION_NOTE
+      : isPublicName
+        ? PUBLIC_NAME_NOTE
+        : isRaised
+          ? COMBINATION_NOTE
+          : "";
     return {
       changeId: position,
       startIndex: span.startIndex,
@@ -246,7 +287,7 @@ export function findChanges(text: string, options: RewriteOptions = {}): Change[
       original: text.slice(span.startIndex, span.endIndex),
       category: span.category,
       kind: span.kind,
-      ladder: span.ladder,
+      ladder: opensSentence(text, span) ? inSentenceCase(span.ladder) : span.ladder,
       level,
       onLevel,
       note,
@@ -254,20 +295,24 @@ export function findChanges(text: string, options: RewriteOptions = {}): Change[
   });
 }
 
-/** Write a text with its changes made at their rungs; a change at rung 0 leaves its span. */
+/**
+ * Write a text with its changes made at their rungs; a change at rung 0 leaves its span. Where a
+ * detail is left out whole, the space it leaves doubled is closed; no other space is touched.
+ */
 export function applyChanges(text: string, changes: readonly Change[]): string {
   const ordered = [...changes].sort((first, second) => first.startIndex - second.startIndex);
   let rewritten = "";
   let copiedUpTo = 0;
   for (const change of ordered) {
     rewritten += text.slice(copiedUpTo, change.startIndex);
-    rewritten += change.ladder[change.level] ?? change.original;
+    const replacement = change.ladder[change.level] ?? change.original;
+    rewritten += replacement;
     copiedUpTo = change.endIndex;
+    if (replacement === "" && /(?:^|\s)$/.test(rewritten) && text.charAt(copiedUpTo) === " ") {
+      copiedUpTo += 1;
+    }
   }
-  rewritten += text.slice(copiedUpTo);
-  return rewritten.replace(/ {2,}/g, (spaces, offset: number, whole: string) =>
-    /\S/.test(whole.charAt(offset - 1)) ? " " : spaces,
-  );
+  return rewritten + text.slice(copiedUpTo);
 }
 
 /** Whether any change of a list is made (at a rung above 0). */

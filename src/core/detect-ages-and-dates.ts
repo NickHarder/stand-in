@@ -36,7 +36,7 @@ export function ageBand(age: number, rung: 1 | 2 | 3): string {
 
 /** Units that mean a number after "I'm" is not an age. */
 const NOT_AN_AGE_AFTER =
-  /^\s*(?:%|percent|dollars|euros|pounds|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|lbs?|kg|cm|mm|inches|in\b|feet|ft|miles?|km|times|x\b|k\b|th\b|st\b|nd\b|rd\b|:|\.\d|,\d|\/)/i;
+  /^\s*(?:%|percent|dollars|euros|pounds|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|lbs?|kg|cm|mm|inches|in\b|feet|ft|miles?|km|times|x\b|k\b|points?|pages?|people|stone\b|am\b|pm\b|out of|th\b|st\b|nd\b|rd\b|:|\.\d|,\d|\/)/i;
 
 /** An age phrased about oneself: "I'm 34", "I am 34 years old", "I just turned 34". */
 const AGE_OF_SPEAKER_PATTERN =
@@ -44,6 +44,14 @@ const AGE_OF_SPEAKER_PATTERN =
 
 /** "34 years old" about anyone: "my mom is 67 years old". */
 const YEARS_OLD_PATTERN = /\b(\d{1,2})\s*(?:years?|yrs?)\s*old\b/gi;
+
+/** "my wife is 32", "she's 8", "my dad turned 70". */
+const AGE_OF_FAMILY_PATTERN =
+  /\b([Mm]y|[Oo]ur|[Hh]is|[Hh]er)\s+((?:[a-z-]+\s+){0,2}?[a-z-]+)(?:\s+[A-Z][\p{L}'’-]+)?,?\s+(is|was|turned|just turned|turns|is turning)\s+(\d{1,2})(?=\s*(?:[.,;!?)]|$|and\b|but\b|with\b|so\b|now\b))/gmu;
+
+/** "she's 32", "he is 8,": an age, or a number too bare to be anything else. */
+const AGE_OF_SOMEONE_PATTERN =
+  /\b(she|he)(['’]s|\s+is|\s+just turned|\s+turned)\s+(\d{1,2})(?=\s*(?:[.,;!?)]|$|and\b|but\b|with\b|so\b|now\b))/gim;
 
 /** "a 34-year-old nurse". */
 const YEAR_OLD_ADJECTIVE_PATTERN = /\b(an?\s+)?(\d{1,2})[-\s](?:years?|yrs?)[-\s]old\b/gi;
@@ -118,6 +126,24 @@ function pronounForAgeOf(before: string): string {
   return "their";
 }
 
+/** The span of an age at the end of "my wife is 32": the number alone, "in her early 30s". */
+function statedAgeSpan(match: RegExpExecArray, writtenAge: string, pronoun: string): DetectedSpan {
+  const age = Number(writtenAge);
+  const endIndex = match.index + match[0].length;
+  const ladder = ([1, 2, 3] as const).map((rung) => {
+    const band = ageBand(age, rung);
+    if (rung === 3) return band;
+    return age < 13 ? `${band} years old` : `in ${pronoun} ${band}`;
+  });
+  return {
+    startIndex: endIndex - writtenAge.length,
+    endIndex,
+    category: "age",
+    kind: "generalised",
+    ladder: [writtenAge, ...ladder],
+  };
+}
+
 /** Find the ages in a text. */
 export function detectAges(text: string): DetectedSpan[] {
   const spans: DetectedSpan[] = [];
@@ -169,6 +195,14 @@ export function detectAges(text: string): DetectedSpan[] {
       kind: "generalised",
       ladder: [match[0], ...ladder],
     });
+  }
+  for (const match of text.matchAll(AGE_OF_FAMILY_PATTERN)) {
+    const relative = match[2] ?? "";
+    if (!FAMILY_WORD_PATTERN.test(relative)) continue;
+    spans.push(statedAgeSpan(match, match[4] ?? "", pronounForAgeOf(relative)));
+  }
+  for (const match of text.matchAll(AGE_OF_SOMEONE_PATTERN)) {
+    spans.push(statedAgeSpan(match, match[3] ?? "", pronounForAgeOf(match[1] ?? "")));
   }
   for (const match of text.matchAll(YEAR_OLD_ADJECTIVE_PATTERN)) {
     const writtenArticle = match[1] ?? "";
