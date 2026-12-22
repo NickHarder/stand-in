@@ -65,6 +65,23 @@ export const KNOWN_SCHOOLS: readonly KnownSchool[] = [
   { names: ["UNC"], isTopTier: false, needsSchoolContext: false },
   { names: ["UT Austin"], isTopTier: true, needsSchoolContext: false },
   { names: ["Juilliard"], isTopTier: true, needsSchoolContext: false },
+  { names: ["UMass"], isTopTier: false, needsSchoolContext: false },
+  { names: ["Howard"], isTopTier: false, needsSchoolContext: true },
+  { names: ["Baylor"], isTopTier: false, needsSchoolContext: true },
+  { names: ["Clemson"], isTopTier: false, needsSchoolContext: true },
+  { names: ["Tulane"], isTopTier: false, needsSchoolContext: false },
+  { names: ["Villanova"], isTopTier: false, needsSchoolContext: true },
+  { names: ["Fordham"], isTopTier: false, needsSchoolContext: true },
+  { names: ["Gonzaga"], isTopTier: false, needsSchoolContext: true },
+  { names: ["Spelman"], isTopTier: false, needsSchoolContext: true },
+  { names: ["Morehouse"], isTopTier: false, needsSchoolContext: true },
+  { names: ["Virginia Tech"], isTopTier: false, needsSchoolContext: false },
+  { names: ["Texas A&M"], isTopTier: false, needsSchoolContext: false },
+  { names: ["ASU"], isTopTier: false, needsSchoolContext: false },
+  { names: ["UCF"], isTopTier: false, needsSchoolContext: false },
+  { names: ["BYU"], isTopTier: false, needsSchoolContext: false },
+  { names: ["SDSU"], isTopTier: false, needsSchoolContext: false },
+  { names: ["King's College London", "KCL"], isTopTier: false, needsSchoolContext: false },
 ];
 
 /**

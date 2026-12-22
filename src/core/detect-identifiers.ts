@@ -357,6 +357,21 @@ export function detectIdentifiers(text: string, vault: StandInVault): DetectedSp
 const STREET_CORNER_PATTERN =
   /\b(?:at|on|near|off|by|corner of|between)\s+(?:the corner of\s+)?(\d{1,3}(?:st|nd|rd|th) (?:and|&) [A-Z][a-z]+|[A-Z][a-z]+ (?:and|&) \d{1,3}(?:st|nd|rd|th))\b(?! (?:century|centuries|grade|graders|place))/g;
 
+/** "i lived at 212 w 9th st": a street line without capitals, after words that say it is one's own. */
+const LOWER_CASE_STREET_PATTERN =
+  /(?<=\b(?:live|lived|living|address is|house|apartment|flat|place|move|moved|parked)(?: [a-z]+)? (?:at|to|on|is) |\baddress(?: is|:) )\d{1,5} (?:[nsew]\.? )?(?:\d{1,3}(?:st|nd|rd|th)|[a-z]+(?: [a-z]+)?) (?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|close)\b/g;
+
+/** "My therapist's office is on Kingsland Road": a street without its number, somebody's own. */
+const OWN_STREET_PATTERN =
+  /(?<=\b(?:[Ii] (?:live|lived|work|grew up)|(?:[Mm]y|[Oo]ur) [\p{L}'’ ]{2,40}(?: is|['’]s)?|[Ww]e (?:live|lived)) (?:just )?(?:on|off) )(?:[A-Z][\p{L}'’]+ ){1,2}(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Terrace|Crescent|Boulevard|Blvd)\b(?! [A-Z])/gu;
+
+/** "5 Rue de la Paix, 75002", "Hauptstraße 12", "Calle Mayor 3": street lines of other languages. */
+const STREETS_ABROAD: readonly RegExp[] = [
+  /\b\d{1,4}(?: ?bis| ?ter)?,? (?:[Rr]ue|[Aa]venue|[Bb]oulevard|[Cc]hemin|[Ii]mpasse|[Aa]llée|[Qq]uai)(?: (?:de|du|des|la|le|les|l['’]|d['’])){0,2} ?[A-ZÉÈ][\p{L}'’-]+(?: [A-ZÉÈ][\p{L}'’-]+)?(?:,? \d{5}\b)?/gu,
+  /(?<![\p{L}])[A-ZÄÖÜ][\p{L}-]+(?:straße|strasse|str\.|weg|allee|platz|gasse) \d{1,4}[a-z]?\b/gu,
+  /(?<![\p{L}])(?:[Cc]alle|[Aa]venida|[Pp]laza|[Pp]aseo|[Vv]ia|[Vv]iale|[Pp]iazza|[Rr]ua|[Tt]ravessa)(?: (?:de|del|da|do|la|las|los)){0,2} [A-ZÁÉÍÓÚ][\p{L}'’-]+(?: [A-ZÁÉÍÓÚ][\p{L}'’-]+)?,? (?:n[º°.] ?)?\d{1,4}\b/gu,
+];
+
 /** A month or a day of the week, which has ordinals beside it too: "on 4th and May". */
 const MONTH_OR_DAY =
   /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)\b/;
@@ -379,6 +394,17 @@ function detectAddressParts(text: string): DetectedSpan[] {
         ladder: [text.slice(startIndex, endIndex), atBefore ? "in " : ""],
       });
     } else {
+      spans.push({
+        startIndex: match.index,
+        endIndex: match.index + match[0].length,
+        category: "street-address",
+        kind: "generalised",
+        ladder: [match[0], "[street address]"],
+      });
+    }
+  }
+  for (const pattern of [LOWER_CASE_STREET_PATTERN, OWN_STREET_PATTERN, ...STREETS_ABROAD]) {
+    for (const match of text.matchAll(pattern)) {
       spans.push({
         startIndex: match.index,
         endIndex: match.index + match[0].length,

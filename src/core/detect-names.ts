@@ -9,10 +9,17 @@
  */
 
 import { COMMON_SURNAMES } from "../data/common-surnames.ts";
-import { TOOL_NAMES, WELL_KNOWN_NAMES } from "../data/well-known-names.ts";
+import {
+  FAMOUS_BY_ONE_NAME,
+  LAST_WORDS_OF_THINGS,
+  MAKES_THAT_ARE_NAMES,
+  NAMED_THINGS,
+  TOOL_NAMES,
+  WELL_KNOWN_NAMES,
+} from "../data/well-known-names.ts";
 import { lowerCaseNames, RELATION } from "./detect-lower-case-names.ts";
 import { isNotedCity, isTownOfSeveralWords, regionAndCountryNames } from "./detect-places.ts";
-import { firstNameFacts, inNameCase } from "./first-names.ts";
+import { firstNameFacts, inNameCase, isPlainFirstName } from "./first-names.ts";
 import { isAWordAbroad, isNotEnglish, NEVER_A_NAME_ABROAD } from "./foreign-words.ts";
 import type { NameGender, StandInVault } from "./stand-ins.ts";
 import {
@@ -71,6 +78,7 @@ const NEVER_A_NAME = new Set([
   "Alexa",
   "Cortana",
   "Hi",
+  "My",
   "North",
   "South",
   "East",
@@ -83,7 +91,7 @@ const NEVER_A_NAME = new Set([
 
 /** Titles before a surname. */
 const TITLE_PATTERN =
-  /^(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Professor|Principal|Judge|Coach|Officer|Detective|Sgt|Capt|Rev|Father|Sister)\.?$/;
+  /^(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Professor|Reverend|Pastor|Rabbi|Imam|Principal|Judge|Coach|Officer|Detective|Sgt|Capt|Rev|Father|Sister)\.?$/;
 
 /** "my wife", "Sarah's brother," just before a name: whoever it is, it is a person. */
 const RELATION_CUE = new RegExp(
@@ -93,7 +101,7 @@ const RELATION_CUE = new RegExp(
 
 /** "my name is", "Name:": what follows is a name, whether the lists know it or not. */
 const NAMING_CUE =
-  /(?:\b(?:me llamo|mi nombre es|ich heiße|mein Name ist|je m['’]appelle|mi chiamo|meu nome é|me chamo)\s+|\b(?:my|his|her|their)\s+(?:full |real |first |last |legal |maiden )?name(?:\s+is|['’]s)\s+|\bname['’]s\s+|^\s*(?:[-*•]\s*)?(?:full |first |last |legal |client |patient |employee |applicant )?(?:name|surname)\s*:\s*)$/i;
+  /(?:\b(?:my|our|his|her|their)\s+[a-z-]+['’]s\s+(?:full |real |first |last )?name\s+is\s+|\b(?:me llamo|mi nombre es|ich heiße|mein Name ist|je m['’]appelle|mi chiamo|meu nome é|me chamo)\s+|\b(?:my|his|her|their)\s+(?:full |real |first |last |legal |maiden )?name(?:\s+is|['’]s)\s+|\bname['’]s\s+|^\s*(?:[-*•]\s*)?(?:full |first |last |legal |client |patient |employee |applicant )?(?:name|surname)\s*:\s*)$/i;
 
 /** "Hey Priyanka," opens a letter or a chat message: a name, whether the lists know it or not. */
 const GREETING_CUE = /(?:^|[\n"“:>])\s*(?:Hi|Hey|Hello|Dear)\s+$/;
@@ -157,6 +165,11 @@ function canBeSurname(token: WordToken | undefined): token is WordToken {
   );
 }
 
+/** Whether the words after a name are "and" and another first name: "Hank and Dolores". */
+function isPairedWithAPerson(joiner: WordToken | undefined, other: WordToken | undefined): boolean {
+  return joiner?.text === "and" && other?.isCapitalised === true && isPlainFirstName(other.text);
+}
+
 /** Whether the text between two tokens is a single space (so they are one name). */
 function joinedBySpace(text: string, first: WordToken, second: WordToken): boolean {
   return text.slice(first.endIndex, second.startIndex) === " ";
@@ -183,6 +196,26 @@ function wellKnownWordCountAt(text: string, tokens: readonly WordToken[], start:
     if (last && WELL_KNOWN_NAMES.has(text.slice(first.startIndex, last.endIndex))) return wordCount;
   }
   return 0;
+}
+
+/** How many words from a token on are a thing named after somebody: "Eggs Benedict"; 0 for none. */
+function namedThingWordCountAt(text: string, tokens: readonly WordToken[], start: number): number {
+  const first = tokens[start];
+  const next = tokens[start + 1];
+  if (!first || !next) return 0;
+  for (const wordCount of [3, 2]) {
+    const last = tokens[start + wordCount - 1];
+    if (!last) continue;
+    const written = text.slice(first.startIndex, last.endIndex).replace(/['’]s$/, "");
+    const lastInTitleCase = written.replace(
+      / (\p{Ll})(\p{L}*)$/u,
+      (_, letter, rest) => ` ${letter.toUpperCase()}${rest}`,
+    );
+    if (NAMED_THINGS.has(written) || NAMED_THINGS.has(lastInTitleCase)) return wordCount;
+  }
+  const isAModel =
+    MAKES_THAT_ARE_NAMES.has(first.text) && next.isCapitalised && joinedBySpace(text, first, next);
+  return isAModel ? 2 : 0;
 }
 
 /** A name of several words: its first name, its surname, and how many words it takes. */
@@ -308,6 +341,16 @@ export function detectNames(
       position += regionWordCount;
       continue;
     }
+    const namedThingWordCount = namedThingWordCountAt(text, tokens, position);
+    const introduces = /\b(?:I['’]m|I am|name is|name:|named|called)\s+$/i;
+    if (
+      namedThingWordCount > 0 &&
+      !introduces.test(textJustBefore(text, token.startIndex, 16)) &&
+      !RELATION_CUE.test(textJustBefore(text, token.startIndex, 40))
+    ) {
+      position += namedThingWordCount;
+      continue;
+    }
     const wellKnownWordCount = wellKnownWordCountAt(text, tokens, position);
     if (wellKnownWordCount > 0) {
       const lastToken = tokens[position + wellKnownWordCount - 1] ?? token;
@@ -376,7 +419,7 @@ export function detectNames(
       !TITLE_PATTERN.test(token.text);
     const isAThing =
       isThingAfter(token) ||
-      (run !== null && isThingAfter(runEnd)) ||
+      (run !== null && (isThingAfter(runEnd) || LAST_WORDS_OF_THINGS.test(runEnd.text))) ||
       NOT_A_PERSON_BEFORE.test(before);
 
     if (
@@ -385,7 +428,7 @@ export function detectNames(
       !NEVER_A_NAME_ABROAD.has(token.text) &&
       !(isAThing && !isSaidToBeAName)
     ) {
-      const isATool = TOOL_NAMES.has(token.text);
+      const isATool = TOOL_NAMES.has(token.text) || FAMOUS_BY_ONE_NAME.has(token.text);
       const isAPlace = placeNames.has(token.text.toLowerCase()) || isNotedCity(token.text);
       const isAWordHereAbroad = isAbroad && isAWordAbroad(token.text);
       const isLessCommon = facts?.isLessCommon === true;
@@ -396,13 +439,14 @@ export function detectNames(
         isSaidToBeAName ||
         PERSON_CUE.test(before) ||
         PERSON_CUE_AFTER.test(after) ||
+        isPairedWithAPerson(tokens[position + 1], tokens[position + 2]) ||
         isAloneOnItsLine ||
         (!isAPlace && !isATool && !(isLessCommon && isInCapitals) && WEAK_PERSON_CUE.test(before));
       const gender = facts?.gender ?? "n";
       const acceptsWithSurname =
         run !== null &&
         (!isAmbiguous ||
-          (!token.opensSentence && !isLessCommon && !isAWordHereAbroad) ||
+          (!token.opensSentence && !isAWordHereAbroad) ||
           hasPersonCue ||
           COMMON_SURNAMES.has(run.surname) ||
           (run.wordCount > 2 && !isAWordHereAbroad));
