@@ -10,6 +10,7 @@
  */
 import { KNOWN_EMPLOYERS } from "../data/employers.ts";
 import { KNOWN_SCHOOLS, TOP_TIER_FULL_NAMES } from "../data/institutions.ts";
+import { isPlainFirstName } from "./detect-names.ts";
 import {
   textJustAfter,
   textJustBefore,
@@ -344,6 +345,18 @@ const EMPLOYER_PATTERN = new RegExp(
   "gu",
 );
 
+/** "I work at Fernwood", "a job at Dell": a workplace by what is said of it, whatever its name. */
+const WORKPLACE_BY_PHRASE_PATTERN =
+  /\b(?:work|works|worked|working|job|employed|interned|interning|internship|engineer|manager|analyst|developer|designer|consultant|accountant|director)\s+(?:at|for)\s+(?:the\s+)?([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
+
+/** Capitalised words after "work at" or "work for" that name no company. */
+const NOT_A_COMPANY =
+  /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Christmas|Easter|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|I|Home|Windows|Mac|Linux|Android|iOS|Python|Chrome)\b/;
+
+/** "a startup called Fernwood", "my bakery, named Crumb". */
+const NAMED_BUSINESS_PATTERN =
+  /\b(?:startup|start-up|company|business|firm|agency|charity|nonprofit|studio|shop|store|restaurant|bakery|practice)\s+(?:called|named)\s+([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
+
 /** A hospital or clinic by its name: "St Mary's Hospital", "Riverbend Medical Center". */
 const CARE_PROVIDER_PATTERN =
   /\b(?:St\.? )?(?:[A-Z][\p{L}'’-]+ ){1,3}(?:Hospital|Infirmary|Clinic|Medical Cent(?:er|re))\b/gu;
@@ -402,6 +415,25 @@ function detectEmployers(text: string): DetectedSpan[] {
     )
       continue;
     spans.push(employerSpan(text, match.index + leadingWords, written, [written, kind]));
+  }
+  for (const match of text.matchAll(WORKPLACE_BY_PHRASE_PATTERN)) {
+    const written = match[1] ?? "";
+    const firstWord = written.split(" ")[0] ?? "";
+    if (NOT_A_NAME_WORD.test(firstWord) || NOT_A_COMPANY.test(firstWord)) continue;
+    if (isPlainFirstName(firstWord) || SECTOR_BY_NAME.has(written)) continue;
+    const startIndex = match.index + match[0].length - written.length;
+    spans.push(employerSpan(text, startIndex, written, [written, "a company"]));
+  }
+  for (const match of text.matchAll(NAMED_BUSINESS_PATTERN)) {
+    const written = match[1] ?? "";
+    const startIndex = match.index + match[0].length - written.length;
+    spans.push({
+      startIndex,
+      endIndex: startIndex + written.length,
+      category: "employer",
+      kind: "generalised",
+      ladder: [written, "[business name]"],
+    });
   }
   for (const match of text.matchAll(COMPANY_SUFFIX_PATTERN)) {
     const leadingWords = /^(?:(?:At|For|With|The|My|Our|I|We)\s+)+/.exec(match[0]);

@@ -20,7 +20,8 @@ const GROUP_LABELS: Readonly<Record<DetailGroup, string>> = {
   custom: "Words on your own list, below",
   names: "Names of people, swapped for Jane Doe and others",
   contacts: "Email addresses, phone numbers and profile links, swapped for example ones",
-  identifiers: "Card, ID, tax, health and bank numbers, wallets, IP addresses and API keys",
+  identifiers:
+    "Card, ID, tax, health and bank numbers, wallets, IP addresses, passwords and API keys",
   addresses: "Street addresses and postcodes, left out",
   places: "Towns and cities, widened to their region",
   schools: "Schools, widened to their kind",
@@ -52,9 +53,7 @@ function kindSelect(chosen: CustomTermKind, label: string): HTMLSelectElement {
 
 /** What an entry of a kind becomes when it has no replacement, as a hint in its box. */
 function defaultReplacementHint(kind: CustomTermKind): string {
-  return kind === "name"
-    ? "becomes a stand-in name"
-    : `becomes “${CUSTOM_TERM_DEFAULT_REPLACEMENTS[kind]}”`;
+  return kind === "name" ? "a stand-in name" : CUSTOM_TERM_DEFAULT_REPLACEMENTS[kind];
 }
 
 /** Save the list, read fresh from storage and changed by a function, and draw it again. */
