@@ -13,6 +13,7 @@ import { TOOL_NAMES, WELL_KNOWN_NAMES } from "../data/well-known-names.ts";
 import { lowerCaseNames, RELATION } from "./detect-lower-case-names.ts";
 import { isNotedCity, isTownOfSeveralWords, regionAndCountryNames } from "./detect-places.ts";
 import { firstNameFacts, inNameCase } from "./first-names.ts";
+import { isAWordAbroad, isNotEnglish, NEVER_A_NAME_ABROAD } from "./foreign-words.ts";
 import type { NameGender, StandInVault } from "./stand-ins.ts";
 import {
   TextMask,
@@ -277,6 +278,7 @@ export function detectNames(
     return 0;
   };
 
+  const isAbroad = isNotEnglish(text);
   const isChoosingAName = CHOOSING_A_NAME.test(text);
   let position = 0;
   while (position < tokens.length) {
@@ -380,12 +382,15 @@ export function detectNames(
     if (
       (facts || isSaidToBeAName) &&
       !NEVER_A_NAME.has(token.text) &&
+      !NEVER_A_NAME_ABROAD.has(token.text) &&
       !(isAThing && !isSaidToBeAName)
     ) {
       const isATool = TOOL_NAMES.has(token.text);
       const isAPlace = placeNames.has(token.text.toLowerCase()) || isNotedCity(token.text);
+      const isAWordHereAbroad = isAbroad && isAWordAbroad(token.text);
       const isLessCommon = facts?.isLessCommon === true;
-      const isAmbiguous = isAPlace || isATool || isLessCommon || facts?.isOrdinaryWord === true;
+      const isAmbiguous =
+        isAPlace || isATool || isLessCommon || isAWordHereAbroad || facts?.isOrdinaryWord === true;
       const isAloneOnItsLine = /^\s*$/.test(before) && /^\s*(?:\n|$)/.test(after);
       const hasPersonCue =
         isSaidToBeAName ||
@@ -397,10 +402,10 @@ export function detectNames(
       const acceptsWithSurname =
         run !== null &&
         (!isAmbiguous ||
-          (!token.opensSentence && !isLessCommon) ||
+          (!token.opensSentence && !isLessCommon && !isAWordHereAbroad) ||
           hasPersonCue ||
           COMMON_SURNAMES.has(run.surname) ||
-          run.wordCount > 2);
+          (run.wordCount > 2 && !isAWordHereAbroad));
       if (run && acceptsWithSurname) {
         const person = vault.standInForPerson(run.firstName, run.surname, gender);
         swap(token.startIndex, runEnd.endIndex, `${person.firstName} ${person.surname}`);
