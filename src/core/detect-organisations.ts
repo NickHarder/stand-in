@@ -291,6 +291,37 @@ const SHORT_SCHOOL_PATTERN = new RegExp(
   "gu",
 );
 
+/** The schools whose short name is no other word, by that name in lower case. "eth" is a coin. */
+const SCHOOL_BY_LOWER_CASE_NAME = new Map(
+  KNOWN_SCHOOLS.filter((school) => !school.needsSchoolContext).flatMap((school) =>
+    school.names
+      .filter((name) => name !== "ETH")
+      .map((name) => [name.toLowerCase(), school] as const),
+  ),
+);
+
+/** "a sophomore at umass", "i go to nyu": such a school without capitals, where study is said. */
+const LOWER_CASE_SCHOOL_PATTERN = new RegExp(
+  `(?<=\\b(?:student|stud(?:y|ies|ied|ying)|freshman|sophomore|junior|senior|go|goes|went|degree|phd|major|graduated|accepted|admitted|transferred|rejected|dropped out)(?: \\p{L}+)? (?:at|to|from|into|by|of) )(?:${alternationOf([...SCHOOL_BY_LOWER_CASE_NAME.keys()])})(?![\\p{L}\\d-])`,
+  "gu",
+);
+
+/** Find the schools known by a short name written without capitals. */
+function detectLowerCaseSchools(text: string): DetectedSpan[] {
+  return [...text.matchAll(LOWER_CASE_SCHOOL_PATTERN)].map((match) => ({
+    startIndex: match.index,
+    endIndex: match.index + match[0].length,
+    category: "school",
+    kind: "generalised",
+    ladder: schoolLadder(
+      match[0],
+      "university",
+      SCHOOL_BY_LOWER_CASE_NAME.get(match[0])?.isTopTier ?? false,
+      textJustBefore(text, match.index, FIELD_CUE_CHARACTERS),
+    ),
+  }));
+}
+
 /** Find the schools known by a short name. */
 function detectShortNamedSchools(text: string): DetectedSpan[] {
   const spans: DetectedSpan[] = [];
@@ -373,7 +404,10 @@ const EMPLOYER_PATTERN = new RegExp(
 
 /** As above, by the names in lower case. */
 const SECTOR_BY_LOWER_CASE_NAME = new Map(
-  [...SECTOR_BY_NAME].map(([name, sector]) => [name.toLowerCase(), sector] as const),
+  [...SECTOR_BY_NAME].flatMap(([name, sector]) => {
+    const lower = name.toLowerCase();
+    return [[lower, sector] as const, [lower.replace(/['’]/g, ""), sector] as const];
+  }),
 );
 
 /** Any large employer's name typed without capitals. */
@@ -388,11 +422,11 @@ const WORKPLACE_BY_PHRASE_PATTERN =
 
 /** The same where another language says it, or work ends or starts: "chez Decathlon", "laid off from". */
 const WORKPLACE_BY_OTHER_PHRASE_PATTERN =
-  /\b(?:(?:travaill\p{L}*|emploi|poste|stage|bosse) chez|(?:arbeite|arbeitet|gearbeitet|Job|Stelle|Praktikum|Ausbildung) bei|(?:trabajo|trabajaba) (?:en|para)|(?:lavoro|lavoravo) (?:da|per|presso)|(?:laid off|let go|fired) (?:from|by)|(?:job )?offer from|interview(?:ing|ed)? (?:at|with)|(?:drives?|cooks?|cleans?|freelanced?|temps) (?:for|at)) ([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
+  /\b(?:(?:manage|lead|run|supervise|managing|leading)(?: \p{Ll}+){1,5} at|(?:travaill\p{L}*|emploi|poste|stage|bosse) chez|(?:arbeite|arbeitet|gearbeitet|Job|Stelle|Praktikum|Ausbildung) bei|(?:trabajo|trabajaba) (?:en|para)|(?:lavoro|lavoravo) (?:da|per|presso)|(?:laid off|let go|fired) (?:from|by)|(?:job )?offer from|interview(?:ing|ed)? (?:at|with)|(?:drives?|cooks?|cleans?|freelanced?|temps) (?:for|at)) ([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
 
 /** "i work at target": a large employer in lower case, only where work is said outright. */
 const LOWER_CASE_WORKPLACE_BEFORE =
-  /\b(?:work|works|worked|working|job|shift|employed|interned|interning|internship|interview(?:ing|ed)?|engineer|manager|analyst|developer|designer|consultant|accountant|cashier|recruiter|offer|laid off|fired)\s+(?:at|for|with|from)\s+$/i;
+  /\b(?:work|works|worked|working|job|shift|employed|interned|interning|internship|interview(?:ing|ed)?|engineer|manager|analyst|developer|designer|consultant|accountant|cashier|recruiter|offer|laid off|let go|hired|fired)\s+(?:at|for|with|from)\s+$/i;
 
 /** "goes to Stuyvesant", "studies nursing at Marquette": a school by what is said of it. */
 const SCHOOL_BY_PHRASE_PATTERN =
@@ -411,11 +445,19 @@ const NOT_A_COMPANY =
 
 /** "a startup called Fernwood", "my bakery, named Crumb". */
 const NAMED_BUSINESS_PATTERN =
-  /\b(?:startup|start-up|company|business|firm|agency|charity|nonprofit|studio|shop|store|restaurant|bakery|practice)\s+(?:called|named)\s+([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
+  /\b(?:startup|start-up|company|business|firm|agency|charity|nonprofit|studio|shop|store|restaurant|bakery|practice)\s+(?:called|named)\s+([A-Z][\p{L}\d&'’-]+(?: (?:(?:&|and|of|the) )?[A-Z][\p{L}\d&'’-]+){0,2})/gu;
 
 /** "the books for Henderson Plumbing": a small business by what it says it does. */
 const TRADE_NAME_PATTERN =
   /\b(?:at|for|with|from|by|join|joined|left|quit) (?:the )?((?:[A-Z][\p{L}'’&-]+ ){1,3}(?:Plumbing|Roofing|Construction|Builders|Electric|Electrical|Landscaping|Bakery|Motors|Dental|Realty|Insurance|Consulting|Logistics|Catering|Cleaning|Brewery|Pharmacy|Accounting|Accountants|Solicitors|Carpentry|Joinery|Interiors|Trucking|Haulage|Veterinary|Daycare))(?![\p{L}]| [A-Z])/gu;
+
+/** "Whitfield & Sons", "Hale and Associates": a firm by the way its name ends. */
+const FAMILY_FIRM_PATTERN =
+  /\b(?:[A-Z][\p{L}'’-]+,? ){1,3}(?:&|and) (?:Sons?|Daughters?|Associates|Partners|Co)\b(?!\.? [A-Z])/gu;
+
+/** "at Seattle Children's": a children's hospital by its short name. */
+const CHILDRENS_HOSPITAL_PATTERN =
+  /\b(?:at|to|from) ([A-Z]\p{L}+(?: [A-Z]\p{L}+)? Children['’]s)(?=\s*(?:[.,;!?)]|$|[a-z]))/gu;
 
 /** "Leeds City Council": who a public worker works for. */
 const COUNCIL_PATTERN =
@@ -485,6 +527,16 @@ function detectEmployers(text: string): DetectedSpan[] {
     const startIndex = match.index + match[0].length - written.length;
     spans.push(employerSpan(text, startIndex, written, [written, "a company"]));
   }
+  for (const match of text.matchAll(FAMILY_FIRM_PATTERN)) {
+    const leadingWords = /^(?:(?:At|The|My|Our|In|From|For|I) )+/.exec(match[0])?.[0].length ?? 0;
+    const written = match[0].slice(leadingWords);
+    spans.push(employerSpan(text, match.index + leadingWords, written, [written, "a company"]));
+  }
+  for (const match of text.matchAll(CHILDRENS_HOSPITAL_PATTERN)) {
+    const written = match[1] ?? "";
+    const startIndex = match.index + match[0].length - written.length;
+    spans.push(employerSpan(text, startIndex, written, [written, "a children's hospital"]));
+  }
   for (const match of text.matchAll(COUNCIL_PATTERN)) {
     const leadingWords = /^(?:(?:At|The|My|Our|In|From|For|I) )+/.exec(match[0])?.[0].length ?? 0;
     const written = match[0].slice(leadingWords);
@@ -528,7 +580,7 @@ function detectEmployers(text: string): DetectedSpan[] {
   for (const match of text.matchAll(LOWER_CASE_EMPLOYER_PATTERN)) {
     const isAWorkplace = LOWER_CASE_WORKPLACE_BEFORE.test(textJustBefore(text, match.index, 30));
     const endsTheClause =
-      /^(?:\s*(?:[.,;!?)\n]|$)|\s+(?:and|but|as|in|for|since|so|full|part)\b)/.test(
+      /^(?:\s*(?:[.,;!?)\n]|$)|\s+(?:and|but|as|in|for|since|so|full|part|yesterday|today|last|this)\b)/.test(
         textJustAfter(text, match.index + match[0].length, 8),
       );
     if (!isAWorkplace || !endsTheClause) continue;
@@ -596,6 +648,7 @@ export function detectOrganisations(text: string): DetectedSpan[] {
     ...detectWrittenOutSchools(text, tokens),
     ...detectSchoolsWithoutTheWord(text),
     ...detectShortNamedSchools(text),
+    ...detectLowerCaseSchools(text),
     ...detectSchoolsByPhrase(text),
     ...detectEmployers(text),
   ];

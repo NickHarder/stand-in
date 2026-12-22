@@ -87,3 +87,52 @@ describe("words that are names elsewhere", () => {
     expect(rewritten(text)).toBe(text);
   });
 });
+
+describe("things named after people", () => {
+  it.each([
+    "My Ford Focus won't start.",
+    "I drive a Lincoln Navigator.",
+    "a Dell Latitude laptop",
+    "Eggs Benedict recipe",
+    "How did Napoleon lose at Waterloo?",
+    "Which team won the Stanley Cup?",
+    "Best trails in the Bay Area",
+    "What are some movies with Keanu Reeves?",
+    "Retell the story from God's side.",
+  ])("leaves %j as written", (text) => {
+    expect(rewritten(text)).toBe(text);
+  });
+
+  it.each([
+    ["My name is Lincoln Ford.", "My name is John Doe."],
+    ["My son Homer is ill.", "My son John is ill."],
+    ["Chelsea is my sister.", "Jane is my sister."],
+    ["I met Priyanka Desai today.", "I met Jane Doe today."],
+  ])("still swaps the person in %j", (text, expected) => {
+    expect(rewritten(text)).toBe(expected);
+  });
+});
+
+describe("details written in less usual ways", () => {
+  it.each([
+    ["hi, oksana here. need help", "oksana"],
+    ["Hank and Dolores have been married 50 years.", "Hank"],
+    ["The kids are 4 and 9 and they fight all day.", "4 and 9"],
+    ["my dad passed away last week, he was 72", "72"],
+    ["I'm a sophomore at umass.", "umass"],
+    ["I live at 5 Rue de la Paix, 75002 Paris.", "Rue de la Paix"],
+    ["Ich wohne in der Hauptstraße 12.", "Hauptstraße 12"],
+    ["We opened a shop called Wick & Wild.", "Wild"],
+  ])("hides the detail in %j", (text, detail) => {
+    expect(rewritten(text)).not.toContain(detail);
+  });
+
+  it.each([
+    "The invoice from March is still open.",
+    "Convert 72 F to Celsius.",
+    "The boys are 4 points ahead.",
+    "I want to go to eth from btc.",
+  ])("leaves %j as written", (text) => {
+    expect(rewritten(text)).toBe(text);
+  });
+});

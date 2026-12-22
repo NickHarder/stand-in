@@ -51,13 +51,28 @@ const AGE_OF_FAMILY_PATTERN =
 
 /** "she's 32", "he is 8,": an age, or a number too bare to be anything else. */
 const AGE_OF_SOMEONE_PATTERN =
-  /\b(she|he)(['’]?s|\s+is|\s+just turned|\s+turned)\s+(\d{1,2})(?=\s*(?:[.,;!?)]|$|and\b|but\b|with\b|so\b|now\b|i['’]?m\b))/gim;
+  /\b(she|he)(['’]?s|\s+is|\s+was|\s+just turned|\s+turned)\s+(\d{1,2})(?=\s*(?:[.,;!?)]|$|and\b|but\b|with\b|so\b|now\b|i['’]?m\b))/gim;
 
 /** "a 34-year-old nurse". */
 const YEAR_OLD_ADJECTIVE_PATTERN = /\b(an?\s+)?(\d{1,2})[-\s](?:years?|yrs?)[-\s]old\b/gi;
 
 /** "34F", "16 M", "(29f)". */
 const AGE_AND_SEX_PATTERN = /(?<![\w$£€.])(\d{2})\s?([FMfm])\b(?![\w'’])/g;
+
+/** "(m24)", "(f23)": an age after the letter, in brackets. */
+const SEX_THEN_AGE_PATTERN = /(?<=\([FMfm]\s?)(\d{2})(?=\))/g;
+
+/** "the kids are 4 and 9". */
+const CHILDREN_ARE_AGES_PATTERN =
+  /\b(?:kids|children|sons|daughters|boys|girls|twins|grandkids) are (\d{1,2})(?:,? (?:and|&) (\d{1,2}))?(?=\s*(?:[.,;)!?]|$)|\s+(?:and|so|but|now)\b)/gi;
+
+/** "72 F" beside these is a temperature, not a woman's age. */
+const TEMPERATURE_WORDS =
+  /\b(?:degrees?|celsius|fahrenheit|temperature|temp|oven|bake|fever|thermostat|weather)\b|°/i;
+
+/** "who died at 91". */
+const AGE_AT_DEATH_PATTERN =
+  /(?<=\b(?:died|passed away|passed|dead)(?: [a-z]+)? at (?:the age of )?)(\d{2,3})(?=\s*(?:[.,;!?)\n]|$)|\s+(?:and|after|from|in|last)\b)/g;
 
 /** An age set off by commas after an introduction: "I'm Sarah Lee, 34, a nurse". */
 const AGE_AFTER_INTRODUCTION_PATTERN =
@@ -232,6 +247,12 @@ export function detectAges(text: string): DetectedSpan[] {
       ladder: [match[0], ...ladder],
     });
   }
+  for (const match of text.matchAll(SEX_THEN_AGE_PATTERN)) {
+    spans.push(bareAgeSpan(match.index, match[0], true));
+  }
+  for (const match of text.matchAll(AGE_AT_DEATH_PATTERN)) {
+    if (Number(match[0]) <= 110) spans.push(bareAgeSpan(match.index, match[0], true));
+  }
   for (const match of text.matchAll(YEARS_OLD_SHORT_PATTERN)) {
     const age = Number(match[1]);
     spans.push({
@@ -246,7 +267,10 @@ export function detectAges(text: string): DetectedSpan[] {
     const written = match[1] ?? "";
     spans.push(bareAgeSpan(match.index + match[0].length - written.length, written, true));
   }
-  for (const match of text.matchAll(CHILDREN_AGES_PATTERN)) {
+  for (const match of [
+    ...text.matchAll(CHILDREN_AGES_PATTERN),
+    ...text.matchAll(CHILDREN_ARE_AGES_PATTERN),
+  ]) {
     const last = match[2] ?? "";
     const first = match[1] ?? "";
     const firstIndex = match.index + match[0].search(/\d/);
@@ -287,7 +311,7 @@ export function detectAges(text: string): DetectedSpan[] {
   for (const match of text.matchAll(AGE_AND_SEX_PATTERN)) {
     const age = Number(match[1]);
     const sex = match[2] ?? "";
-    if (age < 13 || age > 99) {
+    if (age < 13 || age > 99 || (/f/i.test(sex) && TEMPERATURE_WORDS.test(text))) {
       continue;
     }
     const ladder = ([1, 2] as const).map((rung) => `${sex}, ${ageBand(age, rung)}`);
