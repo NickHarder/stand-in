@@ -1,6 +1,7 @@
 /**
  * Hard identifiers: email addresses, phone numbers, card numbers (Luhn-checked), US Social
- * Security and UK National Insurance numbers, IBANs (mod-97-checked), IP addresses and API keys;
+ * Security and UK National Insurance numbers, IBANs (mod-97-checked), IP addresses, API keys and
+ * passwords told as such;
  * and the parts of a postal address below the town: the street line and the postcode.
  *
  * Contacts and identifiers are swapped (a stand-in the extension remembers); the street and
@@ -15,7 +16,27 @@ const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 /** Something shaped like a phone number: groups of digits with spaces, dots or dashes. */
 const PHONE_PATTERN =
-  /(?<![\w+/])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,5}(?:[\s.-]\d{2,5}){1,4}(?![\w/])/g;
+  /(?<![\w+/.-])(?:(?:\+\d{1,3}|1(?=[\s.-]))[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,6}(?:[\s.-]\d{2,6}){1,4}(?![\w/]|[.:-]\d)/g;
+
+/** A phone number written as one run of digits, maybe after a plus. */
+const UNBROKEN_PHONE_PATTERN = /(?<![\w+/.-])\+?\d{10,13}(?![\w/-]|[.:]\d)/g;
+
+/** A number in the North American shape: three, three and four digits, maybe after a 1. */
+const NORTH_AMERICAN_PHONE_SHAPE = /^(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}$/;
+
+/** A toll-free number, which is a company's or a helpline's, never a person's. */
+const TOLL_FREE_SHAPE = /^(?:\+?1[\s.-]?)?\(?8(?:00|33|44|55|66|77|88)\)?[\s.-]/;
+
+/** A national number as Britain, France, Australia and others write it, from its leading 0. */
+const NATIONAL_PHONE_SHAPE = /^\(?0\d(?:[\s.()-]*\d){8,9}$/;
+
+/** Words just before a number that say it is a phone's. */
+const PHONE_CUE =
+  /\b(?:call|phone|telephone|tel|mobile|cell|text|whatsapp|signal|fax|ring|reach|my number|contact)\b[^\d\n]{0,24}$/i;
+
+/** Words just before a number that say it is something else's. */
+const NOT_A_PHONE_CUE =
+  /\b(?:order|ticket|invoice|tracking|isbn|issn|ref|reference|case|serial|sku|part|model|version|confirmation|booking|account|acct)\b[^\d\n]{0,16}$/i;
 
 /** Something shaped like a card number: 13 to 19 digits, maybe in groups. */
 const CARD_PATTERN = /(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g;
@@ -32,11 +53,44 @@ const IBAN_PATTERN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\
 
 /** An IPv4 address. */
 const IP_ADDRESS_PATTERN =
-  /\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/g;
+  /(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\w/]|\.\d)/g;
 
-/** API keys of the services people paste most: OpenAI, Anthropic, AWS, GitHub, Slack, Google, GitLab. */
+/** An IPv6 address: all eight groups, or a global one with its zeros left out. */
+const IPV6_ADDRESS_PATTERN =
+  /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|[23][0-9a-f]{3}:(?:[0-9a-f]{1,4}:){1,5}:?(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4})(?![\w:])/gi;
+
+/** Addresses that are everybody's: this machine, any address, and the public name servers. */
+const SHARED_IP_ADDRESSES: ReadonlySet<string> = new Set([
+  "0.0.0.0",
+  "127.0.0.1",
+  "255.255.255.0",
+  "255.255.255.255",
+  "1.1.1.1",
+  "1.0.0.1",
+  "8.8.8.8",
+  "8.8.4.4",
+  "9.9.9.9",
+]);
+
+/** Words before four numbers with dots that make them a version. */
+const VERSION_CUE = /(?:\bversion|\bv|\brelease|\bbuild)\s*:?\s*$/i;
+
+/**
+ * Keys of the services people paste most (OpenAI, Anthropic, AWS, GitHub, Slack, Google, GitLab,
+ * Stripe, npm, Hugging Face, SendGrid), signed web tokens, and whole private key blocks.
+ */
 const SECRET_KEY_PATTERN =
-  /\b(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|glpat-[A-Za-z0-9_-]{20,})/g;
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)|\b(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}|[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|hf_[A-Za-z0-9]{30,}|SG\.[\w-]{16,}\.[\w-]{16,}|eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,})/g;
+
+/** The name and password in an address: "postgres://admin:hunter2@db.example.com". */
+const ADDRESS_LOGIN_PATTERN = /(?<=\b[a-z][a-z\d+]{1,14}:\/\/)[^\s:@/]+:[^\s@/]+(?=@)/gi;
+
+/** A password told as one: "my password is hunter2", "pwd: S3cret!". */
+const TOLD_PASSWORD_PATTERN =
+  /\b(?:password|passcode|passphrase|passwd|pwd)(?:\s+is|\s*[:=])\s*["'“]?((?=[^\s"'”,;]*[\d!@#$%^&*])[^\s"'”,;(){}[\]<>]{3,63}[^\s"'”,;(){}[\]<>.])/gi;
+
+/** A PIN told as one: "my PIN is 4821". */
+const TOLD_PIN_PATTERN = /\b(?:PIN|pin)(?:\s+(?:code|number))?(?:\s+is|\s*:)?\s+(\d{4,8})\b/g;
 
 /** The words that end a street line. */
 const STREET_TYPES =
@@ -157,6 +211,20 @@ function swappedSpan(
   };
 }
 
+/** Whether digits in groups are a phone number, by their shape or by the words before them. */
+function isPhoneNumber(written: string, before: string): boolean {
+  const digitCount = written.replace(/\D/g, "").length;
+  if (digitCount < 10 || digitCount > 15) return false;
+  if (/^(?:19|20)\d\d-\d\d/.test(written) || TOLL_FREE_SHAPE.test(written)) return false;
+  if (NOT_A_PHONE_CUE.test(before)) return false;
+  return (
+    written.startsWith("+") ||
+    NORTH_AMERICAN_PHONE_SHAPE.test(written) ||
+    NATIONAL_PHONE_SHAPE.test(written) ||
+    PHONE_CUE.test(before)
+  );
+}
+
 /** Find the contacts and identifiers in a text, with stand-ins from the vault. */
 export function detectIdentifiers(text: string, vault: StandInVault): DetectedSpan[] {
   const spans: DetectedSpan[] = [];
@@ -218,7 +286,12 @@ export function detectIdentifiers(text: string, vault: StandInVault): DetectedSp
       );
     }
   }
-  for (const match of text.matchAll(IP_ADDRESS_PATTERN)) {
+  for (const match of [
+    ...text.matchAll(IP_ADDRESS_PATTERN),
+    ...text.matchAll(IPV6_ADDRESS_PATTERN),
+  ]) {
+    const isVersion = VERSION_CUE.test(textJustBefore(text, match.index, 12));
+    if (SHARED_IP_ADDRESSES.has(match[0]) || isVersion) continue;
     spans.push(
       swappedSpan(
         match.index,
@@ -229,11 +302,35 @@ export function detectIdentifiers(text: string, vault: StandInVault): DetectedSp
     );
   }
   for (const match of text.matchAll(PHONE_PATTERN)) {
-    const digitCount = match[0].replace(/\D/g, "").length;
-    const looksLikeYears = /^(?:19|20)\d\d\s*[-–]\s*(?:19|20)?\d\d$/.test(match[0]);
-    if (digitCount >= 10 && digitCount <= 15 && !looksLikeYears) {
+    if (isPhoneNumber(match[0], textJustBefore(text, match.index, 40))) {
       spans.push(swappedSpan(match.index, match[0], "phone", vault.standInForPhone(match[0])));
     }
+  }
+  for (const match of text.matchAll(UNBROKEN_PHONE_PATTERN)) {
+    const isCued = PHONE_CUE.test(textJustBefore(text, match.index, 40));
+    if (match[0].startsWith("+") || isCued) {
+      spans.push(swappedSpan(match.index, match[0], "phone", vault.standInForPhone(match[0])));
+    }
+  }
+  for (const pattern of [TOLD_PASSWORD_PATTERN, TOLD_PIN_PATTERN]) {
+    for (const match of text.matchAll(pattern)) {
+      const secret = match[1] ?? "";
+      const startIndex = match.index + match[0].length - secret.length;
+      const label = pattern === TOLD_PIN_PATTERN ? "PIN" : "password";
+      spans.push(
+        swappedSpan(startIndex, secret, "secret-key", vault.standInForIdentifier(secret, label)),
+      );
+    }
+  }
+  for (const match of text.matchAll(ADDRESS_LOGIN_PATTERN)) {
+    spans.push(
+      swappedSpan(
+        match.index,
+        match[0],
+        "secret-key",
+        vault.standInForIdentifier(match[0], "login"),
+      ),
+    );
   }
   spans.push(...detectAddressParts(text));
   return spans;
