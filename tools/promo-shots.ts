@@ -31,7 +31,7 @@ export const POPUP_WIDTH_PIXELS = 320;
 
 /** What the made-up person pastes: a question for a chat, with a good deal of them in it. */
 export const DEMO_PASTE =
-  "Hi, I'm Maria Gonzalez, 34, a nurse in Boise. My son Diego (8) was just diagnosed with ADHD. Can you help me write a note to his teacher, Mr. Patterson, asking for extra time on tests? Reach me at maria.gonzalez@gmail.com or (208) 555-0143.";
+  "Hi, I'm Maria Gonzalez, 34, a nurse in Boise. My son Diego (8) was just diagnosed with ADHD. Can you help me write a note to his teacher, Mr. Patterson, asking for extra time on tests? Reach me at maria.gonzalez@mail.example or (208) 555-0143.";
 
 /** The details of the paste the problem scene rings, as written. */
 export const DEMO_DETAILS = [
@@ -41,7 +41,7 @@ export const DEMO_DETAILS = [
   "Diego",
   "(8)",
   "Patterson",
-  "maria.gonzalez@gmail.com",
+  "maria.gonzalez@mail.example",
   "(208) 555-0143",
 ] as const;
 

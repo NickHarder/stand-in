@@ -212,6 +212,9 @@ describe("details in profiles, families and forms", () => {
     ["license plate is 7ABC123", "license plate is [license plate]"],
     ["my alien number is A123-456-789", "my alien number is [reference number]"],
     ["I was fired from Target yesterday", "I was fired from a large retailer yesterday"],
+    ["The school (Lakewood Elementary) called.", "The school (a primary school) called."],
+    ["I study at U of T.", "I study at a top university."],
+    ["I'm at 350 5th Ave, New York", "I'm in New York"],
     ["my username is sarahlee92", "my username is [user name]"],
   ])("%j", (text, expected) => {
     expect(rewritten(text)).toBe(expected);
@@ -220,6 +223,7 @@ describe("details in profiles, families and forms", () => {
   it.each([
     "Give me 10 names for a baby girl like Olivia, Emma or Ava",
     "Dear Santa, thank you.",
+    "Meet me on 5th Ave. and Main",
     "Brown and white paint",
     "my username is not working",
     "Explain like I'm 5 how rainbows work",
@@ -241,4 +245,14 @@ describe("a very long paste", () => {
     timeFor(60);
     expect(timeFor(600)).toBeLessThan(1_000);
   });
+
+  it.each(["a", "A1", "a.", "a-1"])(
+    "is checked quickly when it is one unbroken run of %j",
+    (part) => {
+      const text = part.repeat(100_000 / part.length);
+      const startedAt = performance.now();
+      findChanges(text);
+      expect(performance.now() - startedAt).toBeLessThan(1_000);
+    },
+  );
 });
