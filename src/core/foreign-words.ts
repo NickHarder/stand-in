@@ -6,7 +6,7 @@
 
 /** Words that are never a name by themselves. */
 export const NEVER_A_NAME_ABROAD: ReadonlySet<string> = new Set(
-  "El Él De Del Der Den Des Di Dal Les Von Van Wat Merci Regen Durante Esta Si".split(" "),
+  "El Él De Del Der Den Des Di Dal Les Von Van Wat Merci Regen Durante Esta Si Una".split(" "),
 );
 
 /** Words of Spanish, French, German, Italian, Portuguese and Dutch that are names in English. */

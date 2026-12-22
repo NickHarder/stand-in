@@ -8,7 +8,7 @@ import { applyChanges, findChanges } from "../src/core/rewrite.ts";
 import { HELD_OUT_MESSAGES, WORKED_ON_MESSAGES } from "./marked-messages.ts";
 
 /** The fewest marked details each set has to have changed. */
-const WORKED_ON_FLOOR = 56;
+const WORKED_ON_FLOOR = 106;
 const HELD_OUT_FLOOR = 49;
 
 /** A marked message's plain text, and where its marks were. */

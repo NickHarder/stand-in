@@ -56,7 +56,25 @@ export const WELL_KNOWN_NAMES: ReadonlySet<string> = new Set(
     "Sundar Pichai|Jensen Huang|Dario Amodei|Simon Sinek|Tim Ferriss|Joe Rogan|Oprah Winfrey|Jon Stewart",
     "Stephen Colbert|Jimmy Fallon|David Attenborough|Jordan Peterson|Kim Kardashian|Kylie Jenner|Dave Ramsey",
     "Gordon Ramsay|Julia Child|Jamie Oliver|Martha Stewart|Anthony Bourdain|Nigella Lawson|Ina Garten",
+    // People the public prompts of two open data sets ask about more than once.
+    "LeBron James|Lebron James|Sachin Tendulkar|Adam Sandler|Suzanne Collins|Larry Bird|Ayrton Senna",
+    "Nicola Yoon|Jon Rahm|John Rahm|Brandon Sanderson|Veronica Roth|Scarlett Johansson|George Lucas",
+    "Will Ferrell|Alfred Nobel|Gillian Anderson|David Duchovny|Robert Jordan|Robert Kiyosaki",
+    "Octavia Butler|Bobby Moore|Denzel Washington|Ernest Rutherford|Michael Faraday|Jerry Seinfeld",
+    "Larry David|William Gibson|Ann M. Martin|Joe Abercrombie|Matt Damon|George Clooney|Simon Bolivar",
+    "Brad Pitt|Angie Thomas|Miles Davis|Billie Holiday|Billy Holiday|Tyson Fury|Nick Saban",
+    "Stephenie Meyer|Stephanie Meyer|Elizabeth Taylor|Michael Schumacher|Michael Phelps|Ian McEwan",
+    "Angus Young|Stevie Ray Vaughan|Bill Murray|Fernando Alonso|Andre Agassi|Ricky Ponting|Anil Kumble",
+    "Benjamin Disraeli|Hank Williams|John Cena|Elizabeth Blackwell|Leo Messi|Rory McIlroy|Rory Mcilroy",
+    "Abdul Kalam|Joel Embiid|Ansel Adams|Gavin Newsom|Daniel Ricciardo|Jordan Spieth|Morgan Wallen",
+    "Thomas Rhett|Selena Gomez|Kelly Slater|Joe Montana|Eddie Van Halen|Maria Sharapova|Steffi Graf",
+    "Venus Williams|Elie Wiesel|Max Weber|Kevin Kwan|Kevin Durant|Harrison Ford|Otto von Bismarck",
+    "Allan Kardec|Bob Marley|Keanu Reeves|Alanis Morissette|Viktor Hovland|Cormac McCarthy|Sanna Marin",
+    "Yasser Arafat|Haile Selassie|Barack Obama|Rohit Sharma|Virat Kohli|Kyler Murray|Osama bin Laden",
     // Characters.
+    "John Wick|Dana Scully|Fox Mulder|Robert Baratheon|Catelyn Stark|Ned Stark|Luna Lovegood|Jack Sparrow",
+    "Harry Bosch|Jacob Black|William Riker|Marty McFly|Effie Trinket|Beatrice Prior|Mona Lisa|Don Quijote",
+    "Don Quixote|Micky Mouse|Hermann Hesse|Kiana Kaslana|Morty Smith|Rick Sanchez",
     "Mrs Dalloway|Mr Darcy|Mr Bennet|Mrs Bennet|Mr Rochester|Dr Watson|Dr Jekyll|Mr Hyde|Mr Bean|Miss Marple|Mrs Doubtfire|Dr Strange|Dr Seuss|Dr Phil|Dr Pepper",
     "Edmund Hillary|Ernest Shackleton|Roald Amundsen|Amelia Earhart|Jacques Cousteau",
     "Sherlock Holmes|John Watson|Harry Potter|Hermione Granger|Ron Weasley|Albus Dumbledore|Severus Snape",
@@ -78,6 +96,46 @@ export const WELL_KNOWN_NAMES: ReadonlySet<string> = new Set(
     "Denver Nuggets|Denver Broncos|Dallas Cowboys|Dallas Mavericks|Alice and Bob|Alice, Bob|Marie Kondo",
     "Dewey Decimal|Beverly Hills|Virginia Beach|Lake Erie|Joan Jett|Jenny Craig|Roth Ira|Kelly Blue Book",
   ].flatMap((line) => line.split("|")),
+);
+
+/**
+ * Things named after people, or by words that are first names: makes of car, brands, dishes, tests.
+ * They are read whole and never as a person, unless the text introduces one by that name.
+ */
+export const NAMED_THINGS: ReadonlySet<string> = new Set(
+  [
+    "Alfa Romeo|Betty Crocker|Eggs Benedict|Chicken Alfredo|Fettuccine Alfredo|Caesar Salad|Uncle Ben",
+    "Jose Cuervo|Edward Jones|Levi Strauss|Kaplan Meier|Marshall Plan|Amber Alert|Stanley Cup|Tom Collins",
+    "Shirley Temple|Arnold Palmer|Granny Smith|Lazy Susan|Jack Russell|King Charles|Big Ben|Wells Fargo",
+    "Barnes and Noble|Barnes & Noble|Ben and Jerry|Ben & Jerry|Victoria Secret|Bloody Mary|Hail Mary",
+    "Beef Wellington|Allen Key|Allen Wrench|Phillips Head|Christmas Eve|Easter Sunday|Tony Awards",
+    "Emmy Awards|Oscar Night|Vera Bradley|Vera Wang|Donna Karan|Eddie Bauer|Laura Ashley|Paul Smith",
+    "Ted Baker|Marc Jacobs|Jimmy Choo|Oscar Mayer|Sara Lee|Duncan Hines|Jimmy Dean|Jimmy John|Papa John",
+    "Little Caesars|Dave and Buster|Ruth Chris|Carl Jr|Stella Artois|Captain Morgan|Evan Williams",
+    "Samuel Adams|Sam Adams|Dolly Zoom|Venn Diagram|Adam Optimizer|Ada Lovelace|Murphy Bed|Adirondack Chair",
+    "Fannie May|Mason Jar|Mason Jars|Maxwell House|Dixie Cup|Charlotte Hornets|Orlando Magic|Austin City",
+    "Gordon Setter|Carolina Panthers|Holland America|Dallas Stars|Savannah Bananas|Houston Rockets",
+  ].flatMap((line) => line.split("|")),
+);
+
+/** Last words that make the words before them a thing's name: "Bay Area", "Boston Red Sox". */
+export const LAST_WORDS_OF_THINGS =
+  /^(?:League|Area|Assistant|Linux|Empire|Wings|Sox|Services|Flow|List|Harbor|National|United|Panthers|Braves|Bulldogs|Capitals|Lightning|Rays|Buccaneers|Bulls|Bears|Tigers|Lions|Eagles|Giants|Kings|Rangers|Ring|Golf|Resort|Space|Telescope|Dragon|Rhino|Turtle|Liga|Gras|Jam|Alert|Awards?|Bros|Theorem|Studios?|Records|Magazine|Museum|Edition|Pro|Plus|Max|Ultra|Desktop|Cloud|Protocol|Framework|Kart|Bowl|Series|Trophy|Cup)$/;
+
+/** Makes of car and of computer that are first names: a capitalised word after one is a model. */
+export const MAKES_THAT_ARE_NAMES: ReadonlySet<string> = new Set(
+  "Ford Lincoln Mercedes Bentley Dell Tesla Chevy Chrysler Lotus Seat Skoda Kia Acer Dodge Audi Renault".split(
+    " ",
+  ),
+);
+
+/** One name that one famous figure has, read as somebody else's only where cued. */
+export const FAMOUS_BY_ONE_NAME: ReadonlySet<string> = new Set(
+  `Napoleon Aristotle Cleopatra Darwin Moses Hercules Athena Othello Romeo Ophelia Sherlock Madonna
+  Cher Zelda Garfield Lincoln Bentley Caesar Benedict Alfredo Nero Augustus Venus Haskell Perl Bing
+  Socrates Plato Homer Achilles Apollo Macbeth Hamlet Asia Nike Audi Renault Thor Artemis Mac Elvis`.split(
+    /\s+/,
+  ),
 );
 
 /** Tools, languages and products that are also first names, read as names only where cued. */

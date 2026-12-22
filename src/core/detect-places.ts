@@ -87,7 +87,7 @@ const OWN_HOME_CUE =
 
 /** Words after a name that make it the name of a building, a street or a paper, not of a town. */
 const LANDMARK_AFTER =
-  /^ (?:Station|Airport|Street|Road|Avenue|Lane|Square|Bridge|Tower|Park|Post|Times|Hotel|Museum|Theatre|Theater|Stadium|Cathedral|Palace|Accord|Agreement|Protocol|Convention|Treaty)\b/;
+  /^ (?:Children['’]?s|Station|Airport|Street|Road|Avenue|Lane|Square|Bridge|Tower|Park|Post|Times|Hotel|Museum|Theatre|Theater|Stadium|Cathedral|Palace|Accord|Agreement|Protocol|Convention|Treaty)\b/;
 
 /** Words of travel, which make the places in a sentence what it is about. */
 const TRAVEL_WORDS =
@@ -184,6 +184,32 @@ function gazetteer(): Gazetteer {
   return builtGazetteer;
 }
 
+/** Lower-case names without their accents, to the name as the gazetteer has it, built on first use. */
+let builtAccentedNames: ReadonlyMap<string, string> | null = null;
+
+/** The shortest accented name also read without its accents: "Göd" is not what "God" means. */
+const SHORTEST_NAME_WITHOUT_ACCENTS = 5;
+
+/** Letters that a plain keyboard writes as another, and that no accent can be taken off. */
+const PLAIN_LETTERS: Readonly<Record<string, string>> = { ł: "l", ø: "o", đ: "d", ı: "i", æ: "ae" };
+
+/** Names people type without their accents: "gdansk" for "gdańsk". */
+function accentedNames(): ReadonlyMap<string, string> {
+  if (!builtAccentedNames) {
+    const names = new Map<string, string>();
+    for (const name of gazetteer().numbersByName.keys()) {
+      if (/^[\u0020-\u007e]*$/.test(name) || name.length < SHORTEST_NAME_WITHOUT_ACCENTS) continue;
+      const plain = name
+        .replace(/[łøđıæ]/g, (letter) => PLAIN_LETTERS[letter] ?? letter)
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "");
+      if (!names.has(plain)) names.set(plain, name);
+    }
+    builtAccentedNames = names;
+  }
+  return builtAccentedNames;
+}
+
 /** Large cities by the name their own people write, where the gazetteer has only the English one. */
 const LOCAL_NAMES: Readonly<Record<string, string>> = {
   münchen: "munich",
@@ -204,11 +230,18 @@ const LOCAL_NAMES: Readonly<Record<string, string>> = {
   göteborg: "gothenburg",
 };
 
+/** The months that are also towns: "from March" is a time. */
+const MONTHS = /^(?:march|may|april|august|june|july)$/;
+
 /** Every place of a name, the largest first; none when the gazetteer has no such name. */
 function placesNamed(name: string): Place[] {
   const { numbersByName, regions, regionNumbers, sizes, ordinaryWords } = gazetteer();
   const written = name.toLowerCase();
-  const numbers = numbersByName.get(written) ?? numbersByName.get(LOCAL_NAMES[written] ?? "");
+  if (MONTHS.test(written)) return [];
+  const numbers =
+    numbersByName.get(written) ??
+    numbersByName.get(LOCAL_NAMES[written] ?? "") ??
+    numbersByName.get(accentedNames().get(written) ?? "");
   if (numbers === undefined) return [];
   return [numbers]
     .flat()

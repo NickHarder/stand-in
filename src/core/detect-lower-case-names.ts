@@ -41,6 +41,12 @@ const INTRODUCTION_PATTERN = new RegExp(
   "giu",
 );
 
+/** "hi, oksana here": who is writing. */
+const GREETING_AND_HERE_PATTERN = new RegExp(
+  `(?:^|\\n)[ \\t]*(?:(?:hi|hey|hello)[,!]? )?(${WORD}) here(?=[.,!\\n]|$)`,
+  "giu",
+);
+
 /** "call me bex,", "everyone calls me teddy": a name of one's own, listed or not. */
 const NICKNAME_PATTERN = new RegExp(
   `(?:(?:^|[\\n.!?,;] ?|\\b(?:just|can|please|and) )call|\\b(?:everyone|everybody|people|friends|family) calls?) me (${WORD})(?=\\s*(?:[,.!?\\n]|$))`,
@@ -200,14 +206,14 @@ export function lowerCaseNames(
     if (firstName !== "") firstNamesFound.add(firstName);
   };
 
-  const search = (pattern: RegExp, trust: Trust): void => {
+  const search = (pattern: RegExp, trust: Trust, lengthAfterTheName = 0): void => {
     for (const match of text.matchAll(pattern)) {
       const named = match.slice(1).find((group) => group !== undefined) ?? "";
       const words = named.split(" ");
       const first = words[0] ?? "";
       // The patterns ignore case for the cue's sake; a name with a capital is found elsewhere.
       if (first === "" || named !== named.toLowerCase()) continue;
-      const startIndex = match.index + match[0].length - named.length;
+      const startIndex = match.index + match[0].length - lengthAfterTheName - named.length;
       const after = text.slice(startIndex + named.length, startIndex + named.length + 8);
       const wordCount = wordCountOfName(words, after);
       const afterFirst = text.slice(startIndex + first.length, startIndex + first.length + 8);
@@ -219,6 +225,7 @@ export function lowerCaseNames(
 
   search(NAMING_PATTERN, "names-it");
   search(GREETING_AND_NAME_PATTERN, "names-it");
+  search(GREETING_AND_HERE_PATTERN, "introduces", " here".length);
   search(NICKNAME_PATTERN, "names-it");
   search(INTRODUCTION_PATTERN, "introduces");
   search(ADDRESSED_PATTERN, "addresses");
