@@ -43,7 +43,7 @@ const INTRODUCTION_PATTERN = new RegExp(
 
 /** "call me bex,", "everyone calls me teddy": a name of one's own, listed or not. */
 const NICKNAME_PATTERN = new RegExp(
-  `(?:(?:^|[\\n.!?,;]\\s*|\\b(?:just|can|please|and) )call|\\b(?:everyone|everybody|people|friends|family) calls?) me (${WORD})(?=\\s*(?:[,.!?\\n]|$))`,
+  `(?:(?:^|[\\n.!?,;] ?|\\b(?:just|can|please|and) )call|\\b(?:everyone|everybody|people|friends|family) calls?) me (${WORD})(?=\\s*(?:[,.!?\\n]|$))`,
   "giu",
 );
 
