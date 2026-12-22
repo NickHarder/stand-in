@@ -34,4 +34,12 @@ export const EXTRA_FIRST_NAME_ENTRIES: string = [
   // Latin America and Iberia.
   "Santiago:m Mateo:m Thiago:m Valentina:f Camila:f Ximena:f Guadalupe:f Alejandro:m Javier:m",
   "Joaquin:m Sebastian:m Catalina:f Mariana:f Daniela:f Gabriela:f Luciana:f Rodrigo:m",
+  // Common names that dictionaries carry with a capital, so the longer list leaves them out.
+  "Natalia:f Maya:f* Luna:f* Katelyn:f Kristie:f Latasha:f Tanisha:f Tamika:f Yesenia:f",
+  "Liliana:f Marisol:f Maritza:f Mayra:f Manuela:f Rhiannon:f Sian:f Thais:f Lakeisha:f Sylvie:f",
+  "Lillie:f Graciela:f Maricela:f Milagros:f Esperanza:f Estela:f Leanne:f Janell:f Isabela:f",
+  "Dustin:m Landon:m Dawson:m* Conner:m* Emil:m Ismael:m Ismail:m Mikhail:m Mohammad:m Osvaldo:m",
+  "Ramiro:m Rogelio:m Vicente:m Octavio:m Faisal:m Sharif:m Sheldon:m Josue:m Isiah:m Efrain:m",
+  "Deandre:m Dewayne:m Jeffery:m Leonel:m Alvaro:m Adolfo:m Aurelio:m Marcelino:m Mariano:m",
+  "Mauro:m Lenny:m Rigoberto:m Rocco:m Genaro:m Eliseo:m Reynaldo:m Arnulfo:m Wilfredo:m",
 ].join(" ");

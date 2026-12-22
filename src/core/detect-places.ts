@@ -72,10 +72,14 @@ const STRONG_PLACE_CUE =
 
 /** Cues for one's own home, which count even before a name written in lower case. */
 const HOME_CUE =
-  /\b(?:live in|living in|lives in|based in|born in|raised in|grew up in|moved to|moving to|relocating to)\s+$/i;
+  /\b(?:live in|living in|lives in|based in|born in|raised in|grew up in|moved to|moving to|relocating to|vivo en|vivo a|abito a|moro em|wohne in|habite à)\s+$/i;
 
 /** Cues before a town in lower case that has its region after it: "in columbus ohio". */
-const LOWER_CASE_CUE = /\b(?:in|from|near|to)\s+$/i;
+const LOWER_CASE_CUE = /(?:\b(?:in|from|near|to|vivo en|vivo a|abito a|moro em)|\bhabite à)\s+$/i;
+
+/** "our flat in leeds", "a lawyer near des moines": somebody's own place, or a search for one. */
+const LOCAL_THING_CUE =
+  /\b(?:flat|apartment|apt|house|home|condo|studio|room|place|landlord|landlady|lawyer|attorney|dentist|doctor|gp|therapist|vet|plumber|electrician|job|jobs|office|shop|store|school|schools|daycare|nursery|hospital|clinic|church|gym|rent|rents|teacher|nurse|student|engineer)\s+(?:in|near|around)\s+$/i;
 
 /** Self-disclosure just before a place: it is about the writer, even inside a question. */
 const OWN_HOME_CUE =
@@ -97,6 +101,35 @@ const NOTED_CITY_SIZE = 26;
 
 /** From this size (about fifteen thousand), a town counts though written in lower case. */
 const TOWN_SIZE = 20;
+
+/** The shortest name that counts in lower case: "vivo en un" is no town. */
+const SHORTEST_LOWER_CASE_TOWN = 4;
+
+/**
+ * Towns whose names are words, but which with a capital after "in" or "near" are the town: "in
+ * Boulder", "near Bath". Words that are written with a capital for other reasons ("in Spring", "in
+ * Mission", "in Mobile") are left out and need a stronger cue.
+ */
+const TOWNS_THOUGH_WORDS: ReadonlySet<string> = new Set(
+  `cairns hawthorn auburn hove flint paisley slough rugby oxford wellington derby bury bath cork
+  limerick nice gent valence angers split perm muscat tangier troy woodlands savannah canton concord
+  newton davenport buffalo providence corona mesquite garland warren chandler flagstaff phoenix
+  pueblo boulder sparks billings butte bend anchorage riverside wheeling sterling emporia hays
+  maidenhead bologna neath bray homestead grapevine reading mesa lancing barking linden portage
+  revere dyer stow surrey ascot shoreline natal antelope buckeye hermitage lisle worms borne
+  bournemouth westerly`.split(/\s+/),
+);
+
+/** Where "in Reading" is the school subject. */
+const SCHOOL_SUBJECTS =
+  /\b(?:grades?|scores?|tests?|SAT|math|maths|writing|spelling|curriculum|lessons?|literacy|skills)\b/i;
+
+/** Whether a name that is a word is the town after a plain "in", as it is written. */
+function isTheTown(text: string, name: string, endIndex: number): boolean {
+  if (!TOWNS_THOUGH_WORDS.has(name.toLowerCase())) return false;
+  if (name === "Reading" && SCHOOL_SUBJECTS.test(text)) return false;
+  return !/^[ -]\p{Lu}/u.test(textJustAfter(text, endIndex, 2));
+}
 
 /** The gazetteer unpacked: numbers in flat arrays, and which places carry each name. */
 interface Gazetteer {
@@ -344,6 +377,28 @@ function longestNamedRun(
   return null;
 }
 
+/**
+ * Whether the text says that a town in lower case is somebody's: a home ("i live in boulder,") or
+ * something local ("our flat in leeds"). A plain "in" leads as often to what the text asks about.
+ */
+function isCuedInLowerCase(
+  text: string,
+  written: string,
+  startIndex: number,
+  endIndex: number,
+  { isAlwaysAWord, size }: { isAlwaysAWord: boolean; size: number },
+): boolean {
+  if (size < TOWN_SIZE || written.length < SHORTEST_LOWER_CASE_TOWN) return false;
+  const before = textJustBefore(text, startIndex, 40);
+  if (isAlwaysAWord) {
+    const endsTheClause = /^\s*(?:[.,;!?)\n]|$|(?:and|but|with|so|for)\b)/.test(
+      textJustAfter(text, endIndex, 8),
+    );
+    return HOME_CUE.test(before) && endsTheClause && TOWNS_THOUGH_WORDS.has(written);
+  }
+  return HOME_CUE.test(before) || LOCAL_THING_CUE.test(before);
+}
+
 /** Find the towns and cities in a text. */
 export function detectPlaces(text: string): DetectedSpan[] {
   const tokens = wordTokensOf(text);
@@ -366,12 +421,17 @@ export function detectPlaces(text: string): DetectedSpan[] {
     const place = regionNamed?.place ?? matched.candidates[0];
     const isAlwaysAWord = matched.candidates.every((candidate) => candidate.isOrdinaryWord);
     const size = place?.size ?? 0;
+    const written = text.slice(firstToken.startIndex, matched.endIndex);
     const isCued = isLowerCaseAllowed
-      ? HOME_CUE.test(before) && !isAlwaysAWord && size >= TOWN_SIZE
-      : (isAlwaysAWord && size < LARGE_CITY_SIZE ? STRONG_PLACE_CUE : PLACE_CUE).test(before);
-    const isInAList =
-      /,\s*$/.test(before) &&
-      isTownOfSeveralWords(text.slice(firstToken.startIndex, matched.endIndex));
+      ? isCuedInLowerCase(text, written, firstToken.startIndex, matched.endIndex, {
+          isAlwaysAWord,
+          size,
+        })
+      : (isAlwaysAWord && size < LARGE_CITY_SIZE && !isTheTown(text, written, matched.endIndex)
+          ? STRONG_PLACE_CUE
+          : PLACE_CUE
+        ).test(before);
+    const isInAList = /,\s*$/.test(before) && isTownOfSeveralWords(written);
     const isLandmark = LANDMARK_AFTER.test(textJustAfter(text, matched.endIndex, 16));
     if (place && !isLandmark && (regionNamed !== null || isCued || isInAList)) {
       const endIndex = matched.endIndex + (regionNamed?.length ?? 0);
