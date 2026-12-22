@@ -34,7 +34,7 @@ const CATEGORY_LABELS: Readonly<Record<DetailCategory, string>> = {
   "health-id": "health ID",
   "crypto-wallet": "wallet",
   "device-id": "device address",
-  "profile-link": "profile link",
+  "profile-link": "account",
   "secret-key": "key",
   "street-address": "street",
   postcode: "postcode",

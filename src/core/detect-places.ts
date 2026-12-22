@@ -64,7 +64,7 @@ const COUNTRY_DISPLAY_NAMES: Readonly<Record<string, string>> = {
 
 /** Words just before a name that say it is a place. */
 const PLACE_CUE =
-  /(?:\b(?:in|from|near|to|around|outside|outside of|at|visiting|nearby|between)\s+|\b(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr|Way|Boulevard|Blvd|Court|Ct|Place|Close|Crescent)\.?,\s*)$/i;
+  /(?:\b(?:in|from|near|to|around|outside|outside of|at|visiting|nearby|between|vivo en|vivo a|wohne in|aus|abito a|moro em)\s+|\bhabite à\s+|\b(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr|Way|Boulevard|Blvd|Court|Ct|Place|Close|Crescent)\.?,\s*)$/i;
 
 /** Stronger cues, which a name that is also an ordinary word needs. */
 const STRONG_PLACE_CUE =
@@ -171,6 +171,11 @@ function placesNamed(name: string): Place[] {
 /** Whether a word is the name of a well-known city, as many first names are ("Charlotte"). */
 export function isNotedCity(name: string): boolean {
   return (placesNamed(name)[0]?.size ?? 0) >= NOTED_CITY_SIZE;
+}
+
+/** Whether a name of several words is a town's and nothing else's: "Ann Arbor". */
+export function isTownOfSeveralWords(name: string): boolean {
+  return name.includes(" ") && (placesNamed(name)[0]?.size ?? 0) >= TOWN_SIZE;
 }
 
 /**
@@ -318,8 +323,11 @@ export function detectPlaces(text: string): DetectedSpan[] {
     const isCued = isLowerCaseAllowed
       ? !isAlwaysAWord && size >= TOWN_SIZE
       : (isAlwaysAWord && size < LARGE_CITY_SIZE ? STRONG_PLACE_CUE : PLACE_CUE).test(before);
+    const isInAList =
+      /,\s*$/.test(before) &&
+      isTownOfSeveralWords(text.slice(firstToken.startIndex, matched.endIndex));
     const isLandmark = LANDMARK_AFTER.test(textJustAfter(text, matched.endIndex, 16));
-    if (place && !isLandmark && (regionNamed !== null || isCued)) {
+    if (place && !isLandmark && (regionNamed !== null || isCued || isInAList)) {
       const endIndex = matched.endIndex + (regionNamed?.length ?? 0);
       spans.push({
         startIndex: firstToken.startIndex,

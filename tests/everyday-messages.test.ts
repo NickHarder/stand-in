@@ -139,6 +139,30 @@ describe("the sentence around a change", () => {
   });
 });
 
+describe("whole documents", () => {
+  it.each([
+    ["Sarah Lee,734-555-2381,Ann Arbor", "Jane Doe,(555) 555-0100,Michigan"],
+    ["Tomás Rivera wrote.", "John Doe wrote."],
+    ["He works at Dell.", "He works at a large tech company."],
+    ["I work at Fernwood in Denver.", "I work at a company in Colorado."],
+    ["My startup called Fernwood failed.", "My startup called [business name] failed."],
+    ["I work for Sarah.", "I work for Jane."],
+    ['File "/Users/sarahlee/app/main.py"', 'File "/Users/[user name]/app/main.py"'],
+    ["C:\\Users\\Sarah Lee\\taxes.pdf", "C:\\Users\\[user name]\\taxes.pdf"],
+    ["Dr. Elena Petrova called.", "Dr. Jane Doe called."],
+    ["Me llamo Lucía Fernández y vivo en Sevilla.", "Me llamo Jane Doe y vivo en Andalusia."],
+  ])("%j", (text, expected) => {
+    expect(rewritten(text)).toBe(expected);
+  });
+
+  it.each(["I'm working for Christmas money.", "cd /home/ubuntu/app", "Build it for Windows"])(
+    "leaves %j as written",
+    (text) => {
+      expect(rewritten(text)).toBe(text);
+    },
+  );
+});
+
 describe("a very long paste", () => {
   it("is checked without freezing the page: ten times the text costs about ten times as much", () => {
     const paragraph =

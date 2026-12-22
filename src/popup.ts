@@ -15,7 +15,7 @@ import { chatSiteOf } from "./sites.ts";
 /** One line on what each mode does, at most a line, as the brand guide asks. */
 const MODE_HINTS: Readonly<Record<PasteMode, string>> = {
   off: "What you paste and type goes in as it is.",
-  preview: "Paste or type as usual. You check the changes first.",
+  preview: "You see each change before it goes in.",
   auto: "Pastes go in changed. Undo is one click.",
 };
 

@@ -78,6 +78,7 @@ const CHANGED_IN_CODE: ReadonlySet<DetailCategory> = new Set([
   "health-id",
   "crypto-wallet",
   "phone",
+  "profile-link",
 ]);
 
 /**

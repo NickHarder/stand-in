@@ -18,7 +18,7 @@
         <legend>When you paste into a chat</legend>
         <label><input type="radio" name="mode" value="preview" /> <span><strong>Preview.</strong> Check the changes, then press Enter.</span></label>
         <label><input type="radio" name="mode" value="auto" /> <span><strong>Auto.</strong> Pastes go in changed, with Undo for a few seconds.</span></label>
-        <label><input type="radio" name="mode" value="off" /> <span><strong>Off.</strong> Pastes go in as copied.</span></label>
+        <label><input type="radio" name="mode" value="off" /> <span><strong>Off.</strong> What you paste and type goes in as it is.</span></label>
         <p class="muted">The popup sets a different mode for one chat site.</p>
       </fieldset>
 
@@ -29,16 +29,15 @@
       <fieldset id="my-list">
         <legend>Your private list</legend>
         <p class="muted">
-          Words Stand-In always hides: an unusual name, a nickname, a condition, your workplace,
-          anything its rules would not know. The list stays in this browser; it is never synced or
-          sent anywhere. Leave "becomes" empty for the usual stand-in. You can also select a word on
-          any page and right-click "Always hide".
+          Words Stand-In always hides, such as an unusual name, a condition or your workplace. The
+          last box says what a word becomes; leave it empty for the usual stand-in. You can also
+          select a word on any page and right-click "Always hide". The list stays in this browser.
         </p>
         <ul id="my-terms" class="terms"></ul>
         <form id="add-term" class="term-row">
           <input id="new-term" type="text" maxlength="80" placeholder="A word or phrase" aria-label="Word or phrase to always hide" required />
           <select id="new-kind" aria-label="What it is"></select>
-          <input id="new-replacement" type="text" maxlength="80" placeholder="becomes (optional)" aria-label="What it becomes" />
+          <input id="new-replacement" type="text" maxlength="80" placeholder="a stand-in name" aria-label="What it becomes" />
           <button type="submit">Add</button>
         </form>
       </fieldset>

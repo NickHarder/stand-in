@@ -27,7 +27,7 @@ export const PANEL_STYLESHEET = `
 .brand { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--hairline); }
 .brand strong { font-size: 14px; }
 .brand .summary { color: var(--muted); margin-left: auto; }
-.body { overflow: auto; padding: 10px 14px; display: grid; gap: 10px; }
+.body { overflow: auto; padding: 10px 14px; display: grid; grid-auto-rows: max-content; gap: 10px; }
 .preview {
   white-space: pre-wrap; word-break: break-word; background: var(--card); border: 1px solid var(--hairline);
   border-radius: 8px; padding: 8px 10px; max-height: 160px; overflow: auto;
