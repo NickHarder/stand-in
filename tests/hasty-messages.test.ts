@@ -136,3 +136,37 @@ describe("details written in less usual ways", () => {
     expect(rewritten(text)).toBe(text);
   });
 });
+
+describe("wrong swaps found in public posts", () => {
+  it.each([
+    "I live in Arizona.",
+    "We moved to Florida last year.",
+    "I was born in Venezuela.",
+    "I live in Colombia.",
+    "The boat is 18 m long.",
+    "mide 5,25 m de largo",
+    "tenemos 18 máquinas",
+    "I ran 50m in ten seconds, 30m from the line",
+    "He is an F1 driver.",
+    "I HAD NOT SEEN IT AT ANY POINT IN TIME",
+    "Ive been tired",
+    "My son goes to a Christian school.",
+    "I'm a Christian.",
+    "The best beaches in Victoria Australia",
+  ])("leaves %j as written", (text) => {
+    expect(rewritten(text)).toBe(text);
+  });
+
+  it.each([
+    ["I live in New York City.", "New York City"],
+    ["I live in Florence, Arizona.", "Florence"],
+    ["I (34m) need advice", "34m"],
+    ["34 m, need advice", "34 m"],
+    ["my bf 24m and I fight", "24m"],
+    ["My driver's license is F1234567.", "F1234567"],
+    ["My friend Christian is ill.", "Christian"],
+    ["PATIENT SARAH LEE IS HERE", "SARAH LEE"],
+  ])("still hides the detail in %j", (text, detail) => {
+    expect(rewritten(text)).not.toContain(detail);
+  });
+});

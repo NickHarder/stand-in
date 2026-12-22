@@ -34,6 +34,8 @@ import type { DetectedSpan } from "./types.ts";
 
 /** Words that are never a name, whatever the lists hold. */
 const NEVER_A_NAME = new Set([
+  "Ive",
+  "Cos",
   "January",
   "February",
   "March",
@@ -141,6 +143,19 @@ const THING_AFTER =
 /** Words just before a name that make it a saint's or a title's, not a person in the chat. */
 const NOT_A_PERSON_BEFORE =
   /\b(?:St\.?|Saint|San|Santa|São|Hurricane|Mount|Mt\.?|Lake|Fort|Port|\d+(?:st|nd|rd|th))\s+$/;
+
+/** Whether "Christian" is the faith: after an article or "am", or before what a church runs. */
+function isTheFaith(token: WordToken, before: string, after: string): boolean {
+  if (token.text !== "Christian") return false;
+  return (
+    /\b(?:an?|the|are|I['’]m|I am|as|devout|evangelical|practi[sc]ing|conservative|non-?|every|no)\s*(?:a )?$/i.test(
+      before,
+    ) ||
+    /^\s+(?:schools?|church(?:es)?|faith|college|universit(?:y|ies)|music|values|beliefs?|bible|camp|community|family|families|counsell?ors?|rock|science|religion|tradition|theology|artists?|songs?|bands?|books?|holidays?|names?)\b/.test(
+      after,
+    )
+  );
+}
 
 /** A sign-off line, under which a name stands. */
 const SIGN_OFF_PATTERN =
@@ -369,7 +384,12 @@ export function detectNames(
     const given = firstNameFacts(token.text);
     const isInCapitals = token.text.length > 2 && token.text === token.text.toUpperCase();
     const facts = given ?? (isInCapitals ? firstNameFacts(inNameCase(token.text)) : undefined);
-    const run = nameRunFrom(position);
+    const wholeRun = nameRunFrom(position);
+    // "Victoria Australia": a state and its country, not a person and a surname.
+    const isRegionAndCountry =
+      placeNames.has(token.text.toLowerCase()) &&
+      placeNames.has(wholeRun?.surname.toLowerCase() ?? "");
+    const run = isRegionAndCountry ? null : wholeRun;
     const runEnd = tokens[position + (run?.wordCount ?? 1) - 1] ?? token;
     const after = textJustAfter(text, runEnd.endIndex, 20);
 
@@ -418,6 +438,7 @@ export function detectNames(
       (canBeSurname(token) || isAnInitialToSign) &&
       !TITLE_PATTERN.test(token.text);
     const isAThing =
+      isTheFaith(token, before, after) ||
       isThingAfter(token) ||
       (run !== null && (isThingAfter(runEnd) || LAST_WORDS_OF_THINGS.test(runEnd.text))) ||
       NOT_A_PERSON_BEFORE.test(before);
@@ -445,6 +466,11 @@ export function detectNames(
       const gender = facts?.gender ?? "n";
       const acceptsWithSurname =
         run !== null &&
+        !(
+          isInCapitals &&
+          !hasPersonCue &&
+          !(given === undefined && facts && isPlainFirstName(inNameCase(token.text)))
+        ) &&
         (!isAmbiguous ||
           (!token.opensSentence && !isAWordHereAbroad) ||
           hasPersonCue ||

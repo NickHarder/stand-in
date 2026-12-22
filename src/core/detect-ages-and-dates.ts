@@ -57,7 +57,24 @@ const AGE_OF_SOMEONE_PATTERN =
 const YEAR_OLD_ADJECTIVE_PATTERN = /\b(an?\s+)?(\d{1,2})[-\s](?:years?|yrs?)[-\s]old\b/gi;
 
 /** "34F", "16 M", "(29f)". */
-const AGE_AND_SEX_PATTERN = /(?<![\w$£€.])(\d{2})\s?([FMfm])\b(?![\w'’])/g;
+const AGE_AND_SEX_PATTERN = /(?<![\p{L}\d_$£€.,])(\d{2})\s?([FMfm])(?![\p{L}\d_'’²³/])/gu;
+
+/** What follows a number of metres, minutes or millions: "18m long", "30m ago", "15m views". */
+const MEASURE_AFTER =
+  /^\s*(?:long|wide|high|tall|deep|thick|away|apart|from|ago|above|below|radius|diameter|dash|sprint|pool|race|run|swim|hurdles|views|users|people|followers|dollars|euros|pounds|of|in|by|x|×|to|per|de|di|von|lang|breit|hoch)\b/i;
+
+/** What stands before "34 m" where it is a person's age and not a length. */
+const PERSON_BEFORE_SPACED_AGE =
+  /(?:^|\n|\(|\b(?:I['’]?m|I am|me|son|brother|husband|boyfriend|partner|dad|father),?)\s*$/i;
+
+/** Whether "18 m" at a match is a length, a time or a sum and not somebody's age and sex. */
+function isAMeasure(text: string, match: RegExpExecArray): boolean {
+  if (match[2] !== "m") return false;
+  if (MEASURE_AFTER.test(textJustAfter(text, match.index + match[0].length, 14))) return true;
+  return (
+    /\s/.test(match[0]) && !PERSON_BEFORE_SPACED_AGE.test(textJustBefore(text, match.index, 14))
+  );
+}
 
 /** "(m24)", "(f23)": an age after the letter, in brackets. */
 const SEX_THEN_AGE_PATTERN = /(?<=\([FMfm]\s?)(\d{2})(?=\))/g;
@@ -311,7 +328,12 @@ export function detectAges(text: string): DetectedSpan[] {
   for (const match of text.matchAll(AGE_AND_SEX_PATTERN)) {
     const age = Number(match[1]);
     const sex = match[2] ?? "";
-    if (age < 13 || age > 99 || (/f/i.test(sex) && TEMPERATURE_WORDS.test(text))) {
+    if (
+      age < 13 ||
+      age > 99 ||
+      (/f/i.test(sex) && TEMPERATURE_WORDS.test(text)) ||
+      isAMeasure(text, match)
+    ) {
       continue;
     }
     const ladder = ([1, 2] as const).map((rung) => `${sex}, ${ageBand(age, rung)}`);
