@@ -4,7 +4,7 @@
  * (`readingSeconds`), one thing moving at a time.
  *
  * - `promo-trailer.mp4`: 30 seconds, 1920x1080, with music (`tools/promo-music.ts`), for the
- *   listing's YouTube video: you ask a chatbot for help; now it knows your name, town and son;
+ *   listing's YouTube video: you ask a chatbot for help; it would learn your name, town and son;
  *   Stand-In swaps them before you send; you still get your answer; the end card.
  * - `promo-video.mp4`: 15 seconds, 1280x720, with music, for X and LinkedIn: the same in three
  *   lines, with a shorter message.
@@ -68,7 +68,7 @@ const BRAND: FamilyBrand = {
 /** What a cut says, and the message it says it of. */
 interface Story {
   readonly message: string;
-  /** The line over the message as it is typed, if the cut has one, then once it is sent. */
+  /** The line over the message as it is typed, if the cut has one, then once it is marked. */
   readonly asking: string | null;
   readonly told: string;
   readonly swapped: string;
@@ -84,7 +84,7 @@ interface Cut {
   readonly upright: boolean;
   readonly scale: number;
   readonly story: Story;
-  /** When the message is sent, the swap starts, the result starts and the end card starts. */
+  /** When the details are named, the swap starts, the result starts and the end card starts. */
   readonly starts: { told: number; swap: number; result: number; close: number };
   /** When the message starts to be typed, and each word's time. */
   readonly typing: { start: number; secondsPerWord: number };
@@ -98,7 +98,7 @@ const TRAILER_CUT: Cut = {
   story: {
     message: "I'm Maria Gonzalez from Boise. Help me email my son Diego's teacher.",
     asking: "You ask a chatbot for help.",
-    told: "Now it knows your name, town and son.",
+    told: "It would learn your name, town and son.",
     swapped: "Stand-In swaps them before you send.",
     result: "You still get your answer.",
     reply: "Hi Jane! Here\u2019s your email.",
@@ -224,7 +224,7 @@ function wordCountOf(...lines: readonly (string | null)[]): number {
   return lines.join(" ").split(/\s+/).filter(Boolean).length;
 }
 
-/** The stage of a cut: the message sent as it is, the swap and the answer, and the end card. */
+/** The stage of a cut: the message as written, the swap and the answer, and the end card. */
 function stageHtmlOf(cut: Cut): string {
   const { story, upright } = cut;
   const { width, height } = upright ? uprightStageSize : stageSize;
@@ -258,10 +258,10 @@ function stageHtmlOf(cut: Cut): string {
     font-weight: 600; line-height: 1.25; box-shadow: 0 24px 60px rgba(40, 36, 28, .2); }
 </style></head><body>
   ${cornerIconHtml(BRAND)}
-  <div class="scene" id="sent">
-    ${story.asking === null ? "" : caption("sent-asking", story.asking)}
-    ${caption("sent-told", story.told)}
-    ${message("sent-message", "sent", before)}
+  <div class="scene" id="first">
+    ${story.asking === null ? "" : caption("first-asking", story.asking)}
+    ${caption("first-told", story.told)}
+    ${message("first-message", "first", before)}
   </div>
   <div class="scene" id="swap">
     ${caption("swap-caption", story.swapped)}
@@ -314,27 +314,25 @@ function animationsOf(cut: Cut): StageAnimation[] {
   const typedSeconds = typing.start + wordSpanCountOf(before) * typing.secondsPerWord;
   const animations: StageAnimation[] = [
     cornerIconShown(starts.close),
-    shownPlainly("#sent", 0, starts.swap, totalSeconds),
+    shownPlainly("#first", 0, starts.swap, totalSeconds),
     shownPlainly("#swap", starts.swap, swapEnds, totalSeconds),
-    shownPlainly("#sent-told", starts.told, starts.swap, totalSeconds),
+    shownPlainly("#first-told", starts.told, starts.swap, totalSeconds),
     shownPlainly("#swap-caption", starts.swap, starts.result, totalSeconds),
     shownPlainly("#close", starts.close, totalSeconds, totalSeconds),
   ];
   if (story.asking !== null) {
-    animations.push(shownPlainly("#sent-asking", 0, starts.told, totalSeconds));
+    animations.push(shownPlainly("#first-asking", 0, starts.told, totalSeconds));
   }
-  // The message is typed a word at a time, then sent: the button is pressed and is gone.
+  // The message is typed a word at a time and waits: nothing is sent until it is changed.
   for (let wordIndex = 0; wordIndex < wordSpanCountOf(before); wordIndex += 1) {
     const shownAt = typing.start + wordIndex * typing.secondsPerWord;
-    animations.push(shownPlainly(`#sent-word-${wordIndex}`, shownAt, totalSeconds, totalSeconds));
+    animations.push(shownPlainly(`#first-word-${wordIndex}`, shownAt, totalSeconds, totalSeconds));
   }
-  const sentAt = isShort ? typedSeconds + 0.1 : starts.told - 0.5;
-  animations.push(sendPressed("#sent-message-send", sentAt));
-  const firstMarkSeconds = isShort ? sentAt + 0.5 : starts.told + 1;
+  const firstMarkSeconds = isShort ? typedSeconds + 0.6 : starts.told + 1;
   const secondsPerMark = isShort ? 0.6 : 1;
   for (let markIndex = 0; markIndex < markCount; markIndex += 1) {
     animations.push(
-      fadedIn(`#sent-mark-${markIndex}`, firstMarkSeconds + markIndex * secondsPerMark),
+      fadedIn(`#first-mark-${markIndex}`, firstMarkSeconds + markIndex * secondsPerMark),
       { selector: `#old-mark-${markIndex}`, keyframes: [{ at: 0, opacity: 1 }] },
       fadedIn(`#new-mark-${markIndex}`, bladeSeconds + (isShort ? 1.2 : 2) + markIndex * 0.6),
     );
@@ -343,9 +341,9 @@ function animationsOf(cut: Cut): StageAnimation[] {
     ...subtractAnimations("swap-stroke", bladeSeconds, ["#swap-before"]),
     fadedIn("#swap-after", bladeSeconds + 0.7),
   );
+  // The changed message is sent: before the answer comes, or with the line that says so.
+  animations.push(sendPressed("#swap-after-send", starts.result + (hasReply ? -0.5 : 0.5)));
   if (hasReply) {
-    // The changed message is sent, and the answer comes.
-    animations.push(sendPressed("#swap-after-send", starts.result - 0.5));
     animations.push(
       shownPlainly("#answer", starts.result, starts.close, totalSeconds),
       shownPlainly("#answer-caption", starts.result, starts.close, totalSeconds),
@@ -366,7 +364,7 @@ function requireTimeToRead({ fileName, story, starts }: Cut): void {
   const isShort = story.asking === null;
   const scenes = [
     {
-      name: "sent",
+      name: "first message",
       seconds: starts.swap,
       words: wordCountOf(story.asking, story.told, story.message),
     },
