@@ -57,7 +57,7 @@ describe("the manifest", () => {
 
   it("carries the brand guide's summary, within the store's 132 characters", () => {
     expect(manifest.description).toBe(
-      "Swaps your name, age and contact details for stand-ins before a chatbot sees them. Nothing leaves your browser.",
+      "Swaps your name, age and contact details for stand-ins before your message goes to a chatbot. Nothing leaves your browser.",
     );
     expect(manifest.description.length).toBeLessThanOrEqual(132);
   });

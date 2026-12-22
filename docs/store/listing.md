@@ -4,13 +4,13 @@
 
 Stand-In
 
-## Summary (111 characters; the brand guide's Voice table, word for word, and the manifest's description)
+## Summary (122 characters; the brand guide's Voice table, word for word, and the manifest's description)
 
-Swaps your name, age and contact details for stand-ins before a chatbot sees them. Nothing leaves your browser.
+Swaps your name, age and contact details for stand-ins before your message goes to a chatbot. Nothing leaves your browser.
 
 ## Description
 
-Swaps your name, age and contact details for stand-ins before a chatbot sees them.
+Swaps your name, age and contact details for stand-ins before your message goes to a chatbot.
 
 - Holds a paste into ChatGPT, Claude, Gemini, Copilot or Perplexity and shows what it will change first.
 - Marks the same details as you type, and checks a typed message before it is sent.
@@ -38,7 +38,7 @@ Privacy & Security (Tools as a second choice).
 ## Single purpose
 
 Rewrites text pasted or typed into AI chat sites so the person's names, contact details and
-identifying details are replaced or generalised before the site receives them.
+identifying details are replaced or generalised before the message is sent.
 
 ## Permission justifications
 

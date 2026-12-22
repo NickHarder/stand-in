@@ -141,7 +141,7 @@ function joinsMoreOfTheName(
 
 /** "goes to Lincoln Elementary", "teaches at Roosevelt High": a school without the word "School". */
 const SCHOOL_WITHOUT_THE_WORD_PATTERN =
-  /\b(?:at|to|from|attends?|attended|near)\s+((?:[A-Z][\p{L}'’.-]+ ){1,3}(?:Elementary|Primary|Middle|High|Montessori|Preschool|Kindergarten))\b(?!\s+(?:[A-Z]|School))/gu;
+  /(?:\b(?:at|to|from|attends?|attended|near)\s+|\b[Ss]chool \()((?:[A-Z][\p{L}'’.-]+ ){1,3}(?:Elementary|Primary|Middle|High|Montessori|Preschool|Kindergarten))\b(?!\s+(?:[A-Z]|School))/gu;
 
 /** Find the schools named without the word "School". */
 function detectSchoolsWithoutTheWord(text: string): DetectedSpan[] {
