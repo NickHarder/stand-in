@@ -6,6 +6,8 @@
  *
  * - a textarea or a single line: `document.execCommand("insertText")`, deprecated but still the one
  *   call that types as a person does, undo included;
+ * - a single line into a rich editor: first a `beforeinput` event, for the editors that keep their
+ *   own copy of the text, then `insertText` if the editor leaves it alone;
  * - several lines into a rich editor: a synthetic `paste` event carrying the text, which the editor
  *   handles as a real paste (one `insertText` per line would cost one undo step per line).
  */
