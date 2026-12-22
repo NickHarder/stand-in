@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Stand-In",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Swaps your name, age and contact details for stand-ins before your message goes to a chatbot. Nothing leaves your browser.",
   "icons": {
     "16": "icons/icon-16.png",
