@@ -396,7 +396,7 @@ const LOWER_CASE_WORKPLACE_BEFORE =
 
 /** "goes to Stuyvesant", "studies nursing at Marquette": a school by what is said of it. */
 const SCHOOL_BY_PHRASE_PATTERN =
-  /\b(?:(?:goes|go|went|going) to|got into|(?:accepted|admitted|transferred) (?:to|into|at)|enrolled (?:at|in)|(?:study|studies|studied|studying)(?: \p{L}+){0,3} at|(?:freshman|sophomore|junior|senior|student|degree|PhD|master['’]?s|bachelor['’]?s) (?:at|from)|graduated from) ([A-Z][\p{L}'’-]+(?: [A-Z][\p{L}'’-]+)?)/gu;
+  /\b(?:(?:goes|go|went|going) to|got into|(?:accepted|admitted|transferred) (?:to|into|at)|enrolled (?:at|in)|(?:study|studies|studied|studying)(?: \p{L}+){0,3} at|(?:freshman|sophomore|junior|senior|student|degree|PhD|master['’]?s|bachelor['’]?s) (?:at|from)|graduated from|attends?|attended|attending) ([A-Z][\p{L}'’-]+(?: [A-Z][\p{L}'’-]+)?)/gu;
 
 /** What says that a school is meant, where the phrase alone does not. */
 const SCHOOL_LIFE =
@@ -407,11 +407,19 @@ const OFFICE_PATTERN = /\b(?:my|our|their) ([A-Z][\p{L}]+(?: [A-Z][\p{L}]+)?) of
 
 /** Capitalised words after "work at" or "work for" that name no company. */
 const NOT_A_COMPANY =
-  /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Christmas|Easter|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|I|Home|Windows|Mac|Linux|Android|iOS|Python|Chrome)\b/;
+  /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Dad|Daddy|Mom|Mommy|Mum|Mummy|Grandma|Grandpa|Granny|Uncle|Aunt|Auntie|God|Christmas|Easter|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|I|Home|Windows|Mac|Linux|Android|iOS|Python|Chrome)\b/;
 
 /** "a startup called Fernwood", "my bakery, named Crumb". */
 const NAMED_BUSINESS_PATTERN =
   /\b(?:startup|start-up|company|business|firm|agency|charity|nonprofit|studio|shop|store|restaurant|bakery|practice)\s+(?:called|named)\s+([A-Z][\p{L}\d&'’-]+(?: [A-Z][\p{L}\d&'’-]+){0,2})/gu;
+
+/** "the books for Henderson Plumbing": a small business by what it says it does. */
+const TRADE_NAME_PATTERN =
+  /\b(?:at|for|with|from|by|join|joined|left|quit) (?:the )?((?:[A-Z][\p{L}'’&-]+ ){1,3}(?:Plumbing|Roofing|Construction|Builders|Electric|Electrical|Landscaping|Bakery|Motors|Dental|Realty|Insurance|Consulting|Logistics|Catering|Cleaning|Brewery|Pharmacy|Accounting|Accountants|Solicitors|Carpentry|Joinery|Interiors|Trucking|Haulage|Veterinary|Daycare))(?![\p{L}]| [A-Z])/gu;
+
+/** "Leeds City Council": who a public worker works for. */
+const COUNCIL_PATTERN =
+  /\b(?:[A-Z][\p{L}'’-]+ ){1,3}(?:City|County|Borough|District|Town|Parish) Council\b/gu;
 
 /** A hospital or clinic by its name: "St Mary's Hospital", "Riverbend Medical Center". */
 const CARE_PROVIDER_PATTERN =
@@ -471,6 +479,19 @@ function detectEmployers(text: string): DetectedSpan[] {
     )
       continue;
     spans.push(employerSpan(text, match.index + leadingWords, written, [written, kind]));
+  }
+  for (const match of text.matchAll(TRADE_NAME_PATTERN)) {
+    const written = match[1] ?? "";
+    const startIndex = match.index + match[0].length - written.length;
+    spans.push(employerSpan(text, startIndex, written, [written, "a company"]));
+  }
+  for (const match of text.matchAll(COUNCIL_PATTERN)) {
+    const leadingWords = /^(?:(?:At|The|My|Our|In|From|For|I) )+/.exec(match[0])?.[0].length ?? 0;
+    const written = match[0].slice(leadingWords);
+    if (/^\p{Lu}\p{L}+ Council$/u.test(written)) continue;
+    spans.push(
+      employerSpan(text, match.index + leadingWords, written, [written, "a local council"]),
+    );
   }
   for (const match of text.matchAll(OFFICE_PATTERN)) {
     const town = match[1] ?? "";
@@ -548,18 +569,21 @@ function detectSchoolsByPhrase(text: string): DetectedSpan[] {
     const isSureOfASchool = /^(?:stud|enrolled|graduated|freshman|sophomore|degree|PhD)/.test(
       match[0],
     );
-    if (!isSureOfASchool && !SCHOOL_LIFE.test(text.replace(match[0], ""))) continue;
+    const isAStateSchool = /^\p{Lu}\p{L}+ State$/u.test(written);
+    if (!isSureOfASchool && !isAStateSchool && !SCHOOL_LIFE.test(text.replace(match[0], "")))
+      continue;
     if (NOT_A_NAME_WORD.test(firstWord) || NOT_A_COMPANY.test(firstWord)) continue;
     if (SCHOOL_KEYWORDS.test(firstWord) || /^(?:Church|College|Mass|Bed)$/.test(firstWord))
       continue;
-    if (isPlainFirstName(firstWord) || isAPlaceName(written)) continue;
+    if (!isAStateSchool && isPlainFirstName(firstWord)) continue;
+    if (isAPlaceName(written)) continue;
     const startIndex = match.index + match[0].length - written.length;
     spans.push({
       startIndex,
       endIndex: startIndex + written.length,
       category: "school",
       kind: "generalised",
-      ladder: [written, "a school"],
+      ladder: [written, isAStateSchool ? "a university" : "a school"],
     });
   }
   return spans;
