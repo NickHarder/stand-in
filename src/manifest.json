@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Stand-In",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Swaps your name, age and contact details for stand-ins before your message goes to a chatbot. Nothing leaves your browser.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -20,6 +20,7 @@
         "https://claude.ai/*",
         "https://gemini.google.com/*",
         "https://copilot.microsoft.com/*",
+        "https://copilot.com/*",
         "https://www.perplexity.ai/*"
       ],
       "js": ["title-guard.js"],
@@ -33,6 +34,7 @@
         "https://claude.ai/*",
         "https://gemini.google.com/*",
         "https://copilot.microsoft.com/*",
+        "https://copilot.com/*",
         "https://www.perplexity.ai/*"
       ],
       "js": ["word-lists.js", "content-script.js"],
