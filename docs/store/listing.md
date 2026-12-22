@@ -4,7 +4,7 @@
 
 Stand-In
 
-## Summary (122 characters; the brand guide's Voice table, word for word, and the manifest's description)
+## Summary (122 characters, the same as the manifest's description)
 
 Swaps your name, age and contact details for stand-ins before your message goes to a chatbot. Nothing leaves your browser.
 
@@ -27,7 +27,7 @@ Swaps your name, age and contact details for stand-ins before your message goes 
 - Switches to Auto or Off for any chat from the toolbar.
 
 Stand-In reads only what you paste or type into those chats' message boxes, and rewrites it in your browser. It has no
-server, makes no network requests and keeps nothing but its settings. Detection is rules and lists,
+server, makes no network requests and keeps nothing but its settings and your private list. Detection is rules and lists,
 so it can miss things; read the preview before you send. What you type is in the site's own box as
 you type it; Stand-In changes it before the message is sent. Nothing leaves your browser.
 
@@ -67,9 +67,25 @@ No. Every script, rule and list is in the package.
 
 ## Data usage (privacy practices tab)
 
-- Does not collect any of the listed data types. Pasted and typed text is processed in the page in
-  memory and never stored or transmitted. The private list of words the person adds is kept in the
-  extension's local storage on the device, never synced or transmitted.
+Chrome asks for data an extension handles even when it stays on the device
+([user data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)), so tick
+each kind Stand-In reads:
+
+| Tick | Why |
+|---|---|
+| Personally identifiable information | It looks for names, addresses, emails, phone numbers, ages and ID numbers in the text. |
+| Health information | It looks for health numbers, and a message may be about health. |
+| Financial and payment information | It looks for card and bank numbers. |
+| Authentication information | It looks for passwords, PINs and keys. |
+| Personal communications | It reads the messages the person pastes or types into a chat. |
+| Location | It looks for towns and IP addresses written in the text. It never asks where the person is. |
+| Website content | It reads the message box, and the chat's replies if the person turns that setting on. |
+
+Leave "Web history" and "User activity" unticked: it keeps no record of pages, clicks or keys.
+
+- If there is a field to explain: "Read in the browser to swap details before a message is sent.
+  Nothing is sent to us or anyone else, and messages are never stored. Only the settings and the
+  person's private list of words are kept, in the extension's local storage on the device."
 - Certify: not sold to third parties; not used or transferred for purposes unrelated to the single
   purpose; not used for creditworthiness or lending.
 
@@ -90,7 +106,7 @@ tools/make-store-images.ts` and `node tools/make-promo-videos.ts` after `npm run
 | `store/images/screenshot-2-before-after.png` | "The question stays. You don't." The message box without and with Stand-In. |
 | `store/images/screenshot-3-popup.png` | "Choose how much it asks, chat by chat." The popup. |
 | `store/images/screenshot-4-control.png` | "Keep any detail, or say even less." The panel's message and first four rows, one detail kept and one made vaguer. |
-| `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The icon and four facts: no account, no network requests, the rules run in the browser, only the settings are kept. |
+| `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The icon and four facts: no account, no network requests, the rules run in the browser, messages are never stored. |
 | `store/images/promo-tile-440x280.png` | Small promo tile: icon and name, full bleed in plum, as Chrome asks for saturated tiles. |
 | `store/images/marquee-tile-1400x560.png` | Marquee tile, in plum: icon, name, "An extension by Nick Harder" and the panel's message and first four rows. |
 | `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music, for the listing's YouTube video: a message about to go to a chatbot, its eight details lit one by one; the blade cuts it in two and the version with stand-ins flies in ("The question stays. You don't."); the panel, close up; the marks while typing; the popup; the end card. |
