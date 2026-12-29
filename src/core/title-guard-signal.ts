@@ -11,5 +11,8 @@
 /** The event that carries the agreed name, sent once, before the page's scripts run. */
 export const TITLE_GUARD_GREETING = "stand-in:title-guard";
 
+/** The event the title guard dispatches once its greeting listener is in place. */
+export const TITLE_GUARD_READY = "stand-in:title-guard-ready";
+
 /** What a later event says: guard the title, or give the page its own title back. */
 export type TitleGuardSignal = "on" | "off";

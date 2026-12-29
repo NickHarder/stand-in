@@ -20,7 +20,11 @@ import { CHAT_CHECK_QUESTION, type ChatCheckAnswer } from "./core/chat-check.ts"
 import { type CustomTerm, withCustomTerm } from "./core/custom-terms.ts";
 import { anyChangeMade, applyChanges, findChanges, isAlreadyAStandIn } from "./core/rewrite.ts";
 import { StandInVault } from "./core/stand-ins.ts";
-import { TITLE_GUARD_GREETING, type TitleGuardSignal } from "./core/title-guard-signal.ts";
+import {
+  TITLE_GUARD_GREETING,
+  TITLE_GUARD_READY,
+  type TitleGuardSignal,
+} from "./core/title-guard-signal.ts";
 import type { Change } from "./core/types.ts";
 import {
   type Composer,
@@ -47,6 +51,18 @@ import {
   saveSettings,
   settingsFrom,
 } from "./settings.ts";
+
+/** Native `EventTarget.prototype.addEventListener`, cached at startup. */
+const addListener = EventTarget.prototype.addEventListener;
+
+/** Native `EventTarget.prototype.removeEventListener`, cached at startup. */
+const removeListener = EventTarget.prototype.removeEventListener;
+
+/** Native `EventTarget.prototype.dispatchEvent`, cached at startup. */
+const dispatch = EventTarget.prototype.dispatchEvent;
+
+/** Native `CustomEvent` constructor, cached at startup. */
+const CustomEventKind = CustomEvent;
 
 /** The name this page's title guard listens to, unknown to the page's own scripts. */
 const TITLE_GUARD_CHANNEL = crypto.randomUUID();
@@ -292,7 +308,30 @@ function onKeyDown(event: KeyboardEvent): void {
 /** Tell the title guard in the page whether to keep the tab's title plain, to match the setting. */
 function followTitleSetting(): void {
   const signal: TitleGuardSignal = settings.plainTabTitles ? "on" : "off";
-  document.dispatchEvent(new CustomEvent(TITLE_GUARD_CHANNEL, { detail: signal }));
+  dispatch.call(document, new CustomEventKind(TITLE_GUARD_CHANNEL, { detail: signal }));
+}
+
+/** Send the agreed title-guard channel name and report whether the guard claimed it. */
+function greetTitleGuard(): boolean {
+  return !dispatch.call(
+    document,
+    new CustomEventKind(TITLE_GUARD_GREETING, {
+      detail: TITLE_GUARD_CHANNEL,
+      cancelable: true,
+    }),
+  );
+}
+
+/** Re-send the greeting when the title guard announces it is ready, before page scripts run. */
+function onTitleGuardReady(): void {
+  if (document.scripts.length !== 0) {
+    removeListener.call(document, TITLE_GUARD_READY, onTitleGuardReady, true);
+    return;
+  }
+  if (greetTitleGuard()) {
+    removeListener.call(document, TITLE_GUARD_READY, onTitleGuardReady, true);
+    followTitleSetting();
+  }
 }
 
 /** Start or stop restoring the originals in replies, to match the setting. */
@@ -324,7 +363,9 @@ for (const eventName of TEXT_EVENTS) window.addEventListener(eventName, shieldPa
 window.addEventListener("keydown", onKeyDown, true);
 window.addEventListener("paste", onPaste, true);
 typingCheck.start();
-document.dispatchEvent(new CustomEvent(TITLE_GUARD_GREETING, { detail: TITLE_GUARD_CHANNEL }));
+if (!greetTitleGuard()) {
+  addListener.call(document, TITLE_GUARD_READY, onTitleGuardReady, true);
+}
 
 chrome.storage.local
   .get(SETTINGS_KEY)
@@ -339,7 +380,8 @@ chrome.storage.local
   })
   .catch((error: unknown) => console.error("Stand-In could not read its settings:", error));
 
-chrome.runtime.onMessage.addListener((question: unknown, _sender, answer) => {
+chrome.runtime.onMessage.addListener((question: unknown, sender, answer) => {
+  if (sender.id !== chrome.runtime.id) return;
   if (question !== CHAT_CHECK_QUESTION) return;
   answer({ hasMessageBox: hasComposer(document) } satisfies ChatCheckAnswer);
 });
