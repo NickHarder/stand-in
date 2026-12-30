@@ -3,6 +3,7 @@
   "version": "0.2.4",
   "private": true,
   "type": "module",
+  "license": "Apache-2.0",
   "description": "A Chrome extension that holds a paste into an AI chat and swaps names, ages, places and contact details for stand-ins before the chat sees them.",
   "scripts": {
     "typecheck": "tsc --noEmit",
